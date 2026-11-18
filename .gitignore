@@ -3,3 +3,6 @@ dist
 .env
 *.service-account.json
 service-account*.json
+
+# Real MFM pages for local parser checks; GW content, never commit
+tests/fixtures/real/

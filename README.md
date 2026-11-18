@@ -30,6 +30,24 @@ The sync only reads those two tabs. Nothing else in the sheet ends up in the rep
 
 Until then the site shows the saved copy in `public/data/collection.json`.
 
+## Points: scraping the Munitorum Field Manual
+
+Unit points come from the official online [Munitorum Field Manual](https://mfm.warhammer-community.com/en). The **Scrape MFM points** workflow runs once a day. It checks the MFM version on the homepage, and when the version has changed it reads every faction page and writes the points to a separate private sheet, "40k datasource". The toy list looks points up from that sheet.
+
+- **Base tier only.** 11th edition prices some units in tiers (e.g. "1st to 2nd units" vs "3rd +"). Only the first tier is used, everywhere. See the note at the top of `src/lib/mfm.ts`.
+- **Legends units are included**, flagged in the `legends` column.
+- Tabs it writes: `units` (the full table, replaced on each scrape), `changes` (units added, removed or repriced per version) and `meta` (last version, time and row count).
+- It refuses to write if any page can't be read or the row count drops sharply, so a change to the MFM's layout can't wipe the sheet. The workflow fails instead.
+- The scraped data only goes to the private sheet. Don't commit it to this repo. `tests/fixtures/real/` is git-ignored for local parser checks against real pages.
+
+One-time setup:
+
+1. Share the 40k datasource sheet with the service account's email as **Editor**, with link sharing set to Restricted.
+2. In this repo, go to **Settings → Secrets and variables → Actions → Variables** and add `MFM_SHEET_ID` with the sheet's id. It reuses the `GOOGLE_SERVICE_ACCOUNT_JSON` secret.
+3. Run **Scrape MFM points** from the **Actions** tab to do the first scrape. Tick **force** to re-scrape when the version hasn't changed.
+
+Locally: `MFM_SHEET_ID=… GOOGLE_SERVICE_ACCOUNT_JSON="$(cat key.json)" npm run scrape-mfm`.
+
 ## Editing: tasks and sign-in
 
 Anyone can view the site. Only I can change it: **Sign in to edit** signs in with Google, and the app then reads and writes a `tasks` tab in the toy list sheet using my own Google access. Google allows writes only from accounts with edit access to the sheet, so other visitors who sign in can't save anything.
