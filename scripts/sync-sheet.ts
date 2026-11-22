@@ -12,7 +12,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArmies, parseProjects, type Grid } from "../src/lib/parse";
+import { armyForFaction } from "../src/lib/armies";
+import { parseArmies, parseArmyTab, parseProjectsDetailed, type ArmyTabUnit, type Grid } from "../src/lib/parse";
 import { rowsToTasks, TASKS_TAB } from "../src/lib/task-rows";
 import { rowsToLog, WORKLOG_TAB } from "../src/lib/worklog";
 import type { Collection } from "../src/lib/types";
@@ -39,6 +40,30 @@ async function readTabs(sheetId: string, token: string): Promise<Record<keyof ty
   return { armies, projects };
 }
 
+/**
+ * Unit names and model counts from every tab named after an army
+ * ("Harlequin", "big knights", "Imperial Agents"...), used only to fill gaps
+ * in the in progress tab. Other tabs (paints, resin costs...) are not read.
+ */
+async function readArmyTabs(sheetId: string, token: string, armies: Collection["armies"]): Promise<ArmyTabUnit[]> {
+  const meta = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}`);
+  meta.searchParams.set("fields", "sheets.properties.title");
+  const res = await fetch(meta, { headers: { authorization: `Bearer ${token}` } });
+  const body = (await res.json()) as { sheets?: { properties: { title: string } }[]; error?: { message: string } };
+  if (!res.ok || !body.sheets) throw new Error(`Listing the sheet's tabs failed: ${body.error?.message ?? res.status}`);
+  const titles = body.sheets.map((s) => s.properties.title).filter((t) => armyForFaction(t, armies));
+  if (!titles.length) return [];
+  const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet`);
+  for (const t of titles) url.searchParams.append("ranges", `'${t.replace(/'/g, "''")}'!A1:B200`);
+  url.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
+  const got = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  const data = (await got.json()) as { valueRanges?: { values?: unknown[][] }[]; error?: { message: string } };
+  if (!got.ok || !data.valueRanges) throw new Error(`Reading the army tabs failed: ${data.error?.message ?? got.status}`);
+  return data.valueRanges.flatMap((r, i) =>
+    parseArmyTab(titles[i], (r.values ?? []).map((row) => row.map((c) => (c ?? "").toString()))),
+  );
+}
+
 /** An app tab (tasks, work log), or null when it doesn't exist yet: the app creates it on the first edit. */
 async function readAppTab(sheetId: string, token: string, tab: string): Promise<Grid | null> {
   const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`'${tab}'!A1:G5000`)}`);
@@ -58,12 +83,17 @@ async function main() {
   }
   const token = await accessToken(JSON.parse(key) as ServiceAccount);
   const tabs = await readTabs(sheetId, token);
+  const armies = parseArmies(tabs.armies);
+  const units = await readArmyTabs(sheetId, token, armies);
+  const { projects, warnings } = parseProjectsDetailed(tabs.projects, units);
   const data: Collection = {
     generatedAt: new Date().toISOString(),
     origin: "sheet",
-    armies: parseArmies(tabs.armies),
-    projects: parseProjects(tabs.projects),
+    armies,
+    projects,
+    ...(warnings.length ? { warnings } : {}),
   };
+  for (const w of warnings) console.log(`In progress tab: ${w}`);
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(data, null, 2) + "\n");
   console.log(`Synced ${data.armies.length} armies and ${data.projects.length} units from the sheet.`);

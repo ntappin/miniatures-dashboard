@@ -115,7 +115,18 @@ function drawYears(data: Collection, m: Measure, tip: ReturnType<typeof tooltip>
   const thisYear = asOf.getUTCFullYear();
   const box = $("years");
   box.replaceChildren();
-  const logged = outputByYear(data.projects);
+  const all = outputByYear(data.projects);
+  const logged = all.filter((y) => y.year <= thisYear);
+  const notes = [
+    ...(data.warnings ?? []),
+    ...all.filter((y) => y.year > thisYear).map((y) => `${fmt(y.models)} models have the year ${y.year}, after ${thisYear}, so they're left out`),
+  ];
+  const warn = $("years-warn");
+  warn.hidden = !notes.length;
+  warn.replaceChildren(
+    el("b", undefined, "Check the in progress tab: "),
+    ...notes.flatMap((n, i) => [document.createTextNode((i ? "; " : "") + n)]),
+  );
   if (!logged.length) {
     box.append(el("div", "empty", "No finished years in the data yet."));
     return;

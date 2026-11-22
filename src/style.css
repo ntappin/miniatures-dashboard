@@ -77,6 +77,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .yc .proj { border: 1px dashed var(--muted); border-bottom: 0; border-radius: 3px 3px 0 0; box-sizing: border-box; }
 .yc .proj.full { border-bottom: 1px dashed var(--muted); border-radius: 3px; }
 .yc.forecast .v, .yc.forecast .y { font-style: italic; }
+.cap.warn { color: var(--muted); font-size: .74rem; }
 .yc .y { margin-top: 3px; color: var(--muted); font-family: var(--display); font-weight: 600; font-size: .9rem; }
 .cap { color: var(--muted); font-size: .78rem; margin: 8px 0 0; }
 .cap b { color: var(--fg); font-weight: 600; }
