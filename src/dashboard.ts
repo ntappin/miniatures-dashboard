@@ -2,6 +2,9 @@ import type { Army, Collection, TimeLog } from "./lib/types";
 import {
   biggestPile,
   collectionTotals,
+  fillYears,
+  FORECAST_WINDOW,
+  forecastNextYear,
   fullYearPace,
   hoursPerModel,
   minutesPerModel,
@@ -107,20 +110,23 @@ function drawYearVsBacklog(rows: FactionProgress[], m: Measure, year: number, ti
   }
 }
 
-function drawYears(data: Collection, m: Measure) {
+function drawYears(data: Collection, m: Measure, tip: ReturnType<typeof tooltip>) {
   const asOf = new Date(data.generatedAt);
   const thisYear = asOf.getUTCFullYear();
   const box = $("years");
   box.replaceChildren();
-  const years = outputByYear(data.projects);
-  if (!years.length) {
+  const logged = outputByYear(data.projects);
+  if (!logged.length) {
     box.append(el("div", "empty", "No finished years in the data yet."));
     return;
   }
+  const years = fillYears(logged, thisYear);
+  const forecast = forecastNextYear(logged, asOf);
+  const unit = m === "pts" ? " pts" : " models";
   const value = (y: { pts: number; models: number }) => (m === "pts" ? y.pts : y.models);
   const projected = (y: { year: number; pts: number; models: number }) =>
     y.year === thisYear ? Math.round(fullYearPace(value(y), asOf)) : value(y);
-  const max = Math.max(1, ...years.map(projected));
+  const max = Math.max(1, ...years.map(projected), forecast ? value(forecast) : 0);
   const h = box.clientHeight - 36;
   for (const y of years) {
     const actual = value(y);
@@ -134,9 +140,35 @@ function drawYears(data: Collection, m: Measure) {
       stack.append(ghost);
     }
     const bar = el("div", "act" + (proj > actual ? " base" : ""));
-    bar.style.height = Math.max(1, (actual / max) * h) + "px";
+    bar.style.height = Math.max(actual ? 1 : 0, (actual / max) * h) + "px";
     stack.append(bar);
     col.append(stack, el("div", "y", String(y.year)));
+    col.addEventListener("mousemove", (e) =>
+      tip.show(e, String(y.year), [
+        ["var(--painted)", `Worked on: ${fmt(actual)}${unit}`],
+        ...(proj > actual ? [[null, `On pace for ${fmt(proj)}${unit}`] as [null, string]] : []),
+      ]),
+    );
+    col.addEventListener("mouseleave", () => tip.hide());
+    box.append(col);
+  }
+  if (forecast) {
+    const v = value(forecast);
+    const col = el("div", "yc forecast");
+    col.append(el("div", "v", "~" + fmt(v)));
+    const stack = el("div", "col");
+    const ghost = el("div", "proj full");
+    ghost.style.height = Math.max(1, (v / max) * h) + "px";
+    stack.append(ghost);
+    const n = Math.min(FORECAST_WINDOW, logged.filter((y) => y.year <= thisYear).length);
+    col.append(stack, el("div", "y", `${forecast.year}*`));
+    col.addEventListener("mousemove", (e) =>
+      tip.show(e, `${forecast.year} forecast`, [
+        [null, `~${fmt(v)}${unit}`],
+        [null, `Average of ${n === 1 ? `${thisYear}'s pace` : `the last ${n} logged years (${thisYear} at its pace)`}`],
+      ]),
+    );
+    col.addEventListener("mouseleave", () => tip.hide());
     box.append(col);
   }
 }
@@ -224,10 +256,11 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   const state: Record<string, Measure> = { army: "models", cmp: "models", years: "models" };
   const armyTip = tooltip($("by-army"));
   const cmpTip = tooltip($("this-year"));
+  const yearsTip = tooltip($("trend"));
   const draw: Record<string, () => void> = {
     army: () => drawArmies(data.armies, state.army, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, state.cmp, year, cmpTip),
-    years: () => drawYears(data, state.years),
+    years: () => drawYears(data, state.years, yearsTip),
   };
   document.querySelectorAll<HTMLElement>(".seg").forEach((group) =>
     group.addEventListener("click", (e) => {

@@ -76,6 +76,40 @@ export function outputByYear(projects: Project[]): YearOutput[] {
   return [...by.values()].sort((a, b) => a.year - b.year);
 }
 
+/**
+ * Every year from the first one logged up to `thisYear`, with zeros for
+ * years where nothing was logged, so gaps show as empty columns.
+ */
+export function fillYears(years: YearOutput[], thisYear: number): YearOutput[] {
+  if (!years.length) return [];
+  const by = new Map(years.map((y) => [y.year, y]));
+  const first = Math.min(years[0].year, thisYear);
+  const last = Math.max(years[years.length - 1].year, thisYear);
+  const out: YearOutput[] = [];
+  for (let y = first; y <= last; y++) out.push(by.get(y) ?? { year: y, pts: 0, models: 0 });
+  return out;
+}
+
+/** How many recent years the forecast averages over. */
+export const FORECAST_WINDOW = 3;
+
+/**
+ * Forecast for the year after `asOf`: the average full-year output of the
+ * last few logged years up to and including this one, with this year scaled
+ * up to its full-year pace. Years with nothing logged are skipped rather than
+ * counted as zero, since a gap is more likely missing data than no painting.
+ */
+export function forecastNextYear(years: YearOutput[], asOf: Date, window = FORECAST_WINDOW): YearOutput | null {
+  const thisYear = asOf.getUTCFullYear();
+  const recent = years
+    .filter((y) => y.year <= thisYear)
+    .slice(-window)
+    .map((y) => (y.year === thisYear ? { ...y, pts: fullYearPace(y.pts, asOf), models: fullYearPace(y.models, asOf) } : y));
+  if (!recent.length) return null;
+  const avg = (f: (y: YearOutput) => number) => Math.round(sum(recent, f) / recent.length);
+  return { year: thisYear + 1, pts: avg((y) => y.pts), models: avg((y) => y.models) };
+}
+
 /** Scales a part-year total up to a full year, from the date the data was read. */
 export function fullYearPace(value: number, asOf: Date): number {
   const start = Date.UTC(asOf.getUTCFullYear(), 0, 1);
