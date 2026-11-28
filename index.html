@@ -76,13 +76,14 @@
 
         <section class="card" id="trend">
           <div class="ch">
-            <div><h2>Output by year</h2><p class="note">Everything worked on each year. Dashed: this year at its current pace.</p></div>
+            <div><h2>Output by year</h2><p class="note">Everything worked on each year. Dashed: this year at its current pace. * Next year: average of the last 3 logged years.</p></div>
             <div class="seg" role="group" aria-label="Measure" data-for="years">
               <button type="button" data-m="models" aria-pressed="true">Models</button><button type="button" data-m="pts" aria-pressed="false">Points</button>
             </div>
           </div>
           <div class="years" id="years"></div>
           <p class="cap" id="pace"></p>
+          <p class="cap warn" id="years-warn" hidden></p>
         </section>
 
         <section class="card" id="time-per-model">

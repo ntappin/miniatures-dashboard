@@ -39,4 +39,6 @@ export interface Collection {
   origin: "sheet" | "snapshot";
   armies: Army[];
   projects: Project[];
+  /** Problems found reading the in progress tab, shown on the dashboard. */
+  warnings?: string[];
 }

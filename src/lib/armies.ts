@@ -15,7 +15,7 @@ const ALIASES: Record<string, string[]> = {
   drukhari: ["drukhari", "dark eldar"],
   "first-born-night-lords": ["night lords", "nightlords", "first born night lords"],
   "mystical-mechanicus": ["mystical mechanicus", "mechanicus"],
-  "heresy-imperial-knights": ["knights", "imperial knights", "heresy imperial knights"],
+  "heresy-imperial-knights": ["knights", "big knights", "imperial knights", "heresy imperial knights"],
   custodes: ["custodes", "stormtoads"],
   agents: ["agents", "imperial agents"],
   "night-goblins": ["night goblins", "night gobbos", "night goblin"],

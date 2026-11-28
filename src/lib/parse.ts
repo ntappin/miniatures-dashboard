@@ -37,30 +37,134 @@ export function parseArmies(grid: Grid): Army[] {
   return armies;
 }
 
+/** A unit listed on one of the army tabs, used to fill gaps in the in progress tab. */
+export interface ArmyTabUnit {
+  /** The tab it was found on, e.g. "big knights". */
+  tab: string;
+  unit: string;
+  models: number;
+}
+
+const HEADER_WORDS = /^(unit|model|models|total|totals|name)$/i;
+
+/**
+ * Reads unit names and model counts from an army tab: every row with a name
+ * in column A and a model count in column B. The tabs differ in their other
+ * columns, so only these two are read.
+ */
+export function parseArmyTab(tab: string, grid: Grid): ArmyTabUnit[] {
+  const out: ArmyTabUnit[] = [];
+  for (const row of grid) {
+    const unit = cell(row, 0);
+    const count = cell(row, 1);
+    if (!unit || HEADER_WORDS.test(unit) || !/[a-z]/i.test(unit)) continue;
+    if (!/^\d+$/.test(count) || Number(count) <= 0) continue;
+    out.push({ tab, unit, models: Number(count) });
+  }
+  return out;
+}
+
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+
+/** Edit distance, for spellings that differ by a letter ("vindicaire" vs "vindicare"). */
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return d[b.length];
+}
+
+/**
+ * The army tab entry for a unit name: an exact name match first, then one
+ * where every word of the name is in the entry's name, allowing a typo of
+ * one letter per word. Returns nothing unless exactly one entry matches.
+ */
+export function findArmyTabUnit(unit: string, units: ArmyTabUnit[]): ArmyTabUnit | undefined {
+  const target = words(unit);
+  if (!target.length) return undefined;
+  const key = target.join(" ");
+  const exact = units.filter((u) => words(u.unit).join(" ") === key);
+  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+  const close = (a: string, b: string) => a === b || (a.length > 4 && distance(a, b) <= 1);
+  const loose = units.filter((u) => {
+    const have = words(u.unit);
+    return target.every((w) => have.some((h) => close(w, h)));
+  });
+  return loose.length === 1 ? loose[0] : undefined;
+}
+
+export interface ParsedProjects {
+  projects: Project[];
+  /** Rows left out or filled in, for the dashboard to point out so the sheet can be fixed. */
+  warnings: string[];
+}
+
+const isNumber = (v: string) => v !== "" && Number.isFinite(Number(v.replace(/,/g, "")));
+
 /**
  * Reads unit rows from the "in progress" tab, below the "year completed" header.
  * A row counts when it names a unit; a blank year means the unit is in the backlog.
+ *
+ * The in progress tab is the source for when things were done. When a row is
+ * missing its faction or model count, the army tabs (`units`) fill the gap:
+ * the faction becomes the tab the unit is listed on, and the model count is
+ * taken from there. Rows whose year isn't a year are left out with a warning.
  */
-export function parseProjects(grid: Grid): Project[] {
+export function parseProjectsDetailed(grid: Grid, units: ArmyTabUnit[] = []): ParsedProjects {
   const header = grid.findIndex((r) => cell(r, 0).toLowerCase() === "year completed");
   if (header < 0) throw new Error('Couldn\'t find the "year completed" header on the in progress tab');
   const projects: Project[] = [];
+  const warnings: string[] = [];
   for (const row of grid.slice(header + 1)) {
     const unit = cell(row, 2);
-    const faction = cell(row, 1);
-    if (!unit || !faction) continue;
+    if (!unit) continue;
+    let faction = cell(row, 1);
     const yearText = cell(row, 0);
-    if (yearText && !/^\d{4}$/.test(yearText)) continue;
+    const plausible = /^\d{4}$/.test(yearText) && Number(yearText) >= 2000 && Number(yearText) <= 2100;
+    if (yearText && !plausible) {
+      if (/^\d+$/.test(yearText)) warnings.push(`${unit}: year "${yearText}" isn't a year, so it's left out`);
+      continue;
+    }
+    const modelText = cell(row, 5);
+    const needsModels = !isNumber(modelText);
+    let models = num(modelText);
+    if (!faction || needsModels) {
+      const found = findArmyTabUnit(unit, units);
+      if (found && !faction) {
+        faction = found.tab;
+        warnings.push(`${unit}: no faction, used "${found.tab}" from the ${found.tab} tab`);
+      }
+      if (found && needsModels) {
+        models = found.models;
+        warnings.push(`${unit}: model count "${modelText}" isn't a number, used ${found.models} from the ${found.tab} tab`);
+      }
+    }
+    if (!faction) {
+      if (yearText) warnings.push(`${unit}: no faction and not found on an army tab, so it's left out`);
+      continue;
+    }
     projects.push({
       year: yearText ? Number(yearText) : null,
       faction,
       unit,
       state: cell(row, 3),
       pts: num(cell(row, 4)),
-      models: num(cell(row, 5)),
+      models,
     });
   }
-  return projects;
+  return { projects, warnings };
+}
+
+/** Unit rows from the "in progress" tab; see parseProjectsDetailed. */
+export function parseProjects(grid: Grid, units: ArmyTabUnit[] = []): Project[] {
+  return parseProjectsDetailed(grid, units).projects;
 }
 
 /** Splits CSV text into rows of cells, handling quoted fields. */

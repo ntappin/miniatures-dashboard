@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseArmies, parseCsv, parseProjects } from "../src/lib/parse";
+import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -53,5 +53,79 @@ describe("parseProjects", () => {
     expect(projects.find((p) => p.unit === "breachers")).toEqual({
       year: 2026, faction: "tau", unit: "breachers", state: "done", pts: 90, models: 10,
     });
+  });
+});
+
+describe("filling gaps from the army tabs", () => {
+  // Rows and tab entries as they are on the real sheet.
+  const units = [
+    ...parseArmyTab("Harlequin", [
+      ["", "count", "game role"],
+      ["troupe master", "1", "HQ"],
+      ["solitaire", "1", "Elite"],
+      ["death jesters", "1", "Elite"],
+    ]),
+    ...parseArmyTab("big knights", [
+      ["model", "model count", "unit cost"],
+      ["Cerastus Knight Atrapos", "1", "420"],
+      ["Canis Rex", "1", "415"],
+      ["Armiger Moirax", "6", "150"],
+    ]),
+    ...parseArmyTab("Imperial Agents", [
+      ["model", "model count"],
+      ["Vindicare Assassin", "1"],
+      ["Imperial Rhino", "1"],
+      ["Stormraven Gunship", "1"],
+    ]),
+  ];
+  const grid = [
+    ["year completed", "faction", "unit", "current state", "pts in the works", "model count"],
+    ["2024", "Harlequin", "death jesters", "done", "70", "Elite"],
+    ["2024", "", "Canis Rex", "", "375", "1"],
+    ["2024", "", "vindicaire", "", "0", ""],
+    ["2026", "chaos", "Possessed", "playable", "", "5"],
+    ["9263", "imperial agents", "rhino", "primed", "80", "1"],
+    ["281", "imperial agents", "grey knight Stormraven Gunship", "partially primed", "280", "1"],
+    ["notes", "craftworld", "something odd", "", "", "1"],
+    ["2024", "", "mystery unit", "", "10", "1"],
+  ];
+  const { projects, warnings } = parseProjectsDetailed(grid, units);
+
+  it("reads model counts and names from columns A and B only", () => {
+    expect(units.map((u) => u.unit)).toContain("Armiger Moirax");
+    expect(units.find((u) => u.unit === "Armiger Moirax")?.models).toBe(6);
+    expect(units.some((u) => /model|count/i.test(u.unit))).toBe(false);
+  });
+
+  it("takes a missing faction and model count from the tab the unit is listed on", () => {
+    expect(projects.find((p) => p.unit === "death jesters")).toMatchObject({ faction: "Harlequin", models: 1, pts: 70 });
+    expect(projects.find((p) => p.unit === "Canis Rex")).toMatchObject({ faction: "big knights", models: 1, pts: 375 });
+    expect(projects.find((p) => p.unit === "vindicaire")).toMatchObject({ faction: "Imperial Agents", models: 1, pts: 0 });
+  });
+
+  it("keeps what the in progress tab says when it says something", () => {
+    expect(projects.find((p) => p.unit === "Possessed")).toMatchObject({ faction: "chaos", pts: 0, models: 5 });
+  });
+
+  it("leaves out rows whose year isn't a year and says so", () => {
+    expect(projects.some((p) => p.unit === "rhino" || p.unit.includes("Stormraven"))).toBe(false);
+    expect(warnings.some((w) => w.includes('"9263"'))).toBe(true);
+    expect(warnings.some((w) => w.includes('"281"'))).toBe(true);
+  });
+
+  it("skips text in the year column quietly, and flags units it can't place", () => {
+    expect(warnings.some((w) => w.includes("something odd"))).toBe(false);
+    expect(warnings.some((w) => w.startsWith("mystery unit"))).toBe(true);
+    expect(projects.some((p) => p.unit === "mystery unit")).toBe(false);
+  });
+
+  it("only matches one entry, allowing a one-letter typo", () => {
+    expect(findArmyTabUnit("vindicaire", units)?.unit).toBe("Vindicare Assassin");
+    const lancer = { tab: "big knights", unit: "Cerastus Knight Lancer", models: 1 };
+    expect(findArmyTabUnit("cerastus knight", [...units, lancer])).toBeUndefined();
+  });
+
+  it("works the same through parseProjects", () => {
+    expect(parseProjects(grid, units)).toEqual(projects);
   });
 });

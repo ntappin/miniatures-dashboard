@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fullYearPace, hoursPerModel, outputByYear, yearVsBacklog } from "../src/lib/stats";
+import { fillYears, forecastNextYear, fullYearPace, hoursPerModel, outputByYear, yearVsBacklog } from "../src/lib/stats";
 import type { Project, TimeLog } from "../src/lib/types";
 
 const p = (year: number | null, faction: string, pts: number, models: number, unit = "u"): Project =>
@@ -36,5 +36,33 @@ describe("hoursPerModel", () => {
       { project: "b", when: "", kind: "infantry", models: 10, hours: 10, source: "" },
     ];
     expect(hoursPerModel(logs)).toBeCloseTo(35 / 110);
+  });
+});
+
+describe("fillYears", () => {
+  it("fills gaps with zeros and runs up to this year", () => {
+    expect(fillYears([{ year: 2023, pts: 5, models: 2 }, { year: 2025, pts: 11, models: 2 }], 2026).map((y) => [y.year, y.models])).toEqual([
+      [2023, 2], [2024, 0], [2025, 2], [2026, 0],
+    ]);
+  });
+});
+
+describe("forecastNextYear", () => {
+  const mid = new Date(Date.UTC(2026, 0, 1) + (Date.UTC(2027, 0, 1) - Date.UTC(2026, 0, 1)) / 2);
+  it("averages the last 3 logged years, skipping gaps, with this year at its full-year pace", () => {
+    const years = [
+      { year: 2021, pts: 9999, models: 999 },
+      { year: 2022, pts: 100, models: 10 },
+      { year: 2024, pts: 300, models: 30 },
+      { year: 2026, pts: 100, models: 10 },
+    ];
+    // 2022: 100, 2024: 300, 2026: 100 at mid-year -> 200 → avg 200; 2021 and the empty 2025 don't count
+    expect(forecastNextYear(years, mid)).toEqual({ year: 2027, pts: 200, models: 20 });
+  });
+  it("uses this year's pace alone when it's the only year", () => {
+    expect(forecastNextYear([{ year: 2026, pts: 100, models: 10 }], mid)).toEqual({ year: 2027, pts: 200, models: 20 });
+  });
+  it("returns null with nothing logged", () => {
+    expect(forecastNextYear([], mid)).toBeNull();
   });
 });
