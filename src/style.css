@@ -68,7 +68,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .figs .l { font-size: .78rem; color: var(--muted); }
 .figs .v { font-family: var(--display); font-weight: 600; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .figs .v small { font-family: var(--body); font-weight: 400; font-size: .74rem; color: var(--muted); }
-.years { display: flex; align-items: flex-end; gap: 10px; height: 9rem; margin-top: 10px; }
+.years { display: flex; align-items: flex-end; gap: 10px; height: 12rem; margin-top: 6px; }
 .yc { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: .78rem; min-width: 0; }
 .yc .v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; margin-bottom: 2px; font-size: .74rem; }
 .yc .col { width: min(100%, 3rem); display: flex; flex-direction: column; justify-content: flex-end; }
@@ -78,6 +78,11 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .yc .proj.full { border-bottom: 1px dashed var(--muted); border-radius: 3px; }
 .yc.forecast .v, .yc.forecast .y { font-style: italic; }
 .cap.warn { color: var(--muted); font-size: .74rem; }
+.yc .pair2 { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: min(100%, 4.5rem); }
+.yc .pair2 .col { flex: 1; width: auto; }
+.yc .yf { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; line-height: 1.25; white-space: nowrap; }
+.yc .yf .fp::after { content: " pts"; }
+.yc .yf .fm::after { content: " models"; }
 .yc .y { margin-top: 3px; color: var(--muted); font-family: var(--display); font-weight: 600; font-size: .9rem; }
 .cap { color: var(--muted); font-size: .78rem; margin: 8px 0 0; }
 .cap b { color: var(--fg); font-weight: 600; }
