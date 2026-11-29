@@ -50,21 +50,15 @@
       <div class="grid">
         <section class="card" id="by-army">
           <div class="ch">
-            <div><h2 id="army-title">Armies by scale</h2><p class="note" id="army-note"></p></div>
-            <div class="seg" role="group" aria-label="Measure" data-for="army">
-              <button type="button" data-m="models" aria-pressed="true">Models</button><button type="button" data-m="pts" aria-pressed="false">Points</button>
-            </div>
+            <div><h2 id="army-title">Armies by scale</h2><p class="note" id="army-note">Top line points, bottom line models, each scaled to its biggest army. Click an army for its units and tasks.</p></div>
           </div>
-          <div class="legend" id="army-legend"><span><i class="sw" style="background: var(--painted)"></i>Painted</span><span><i class="sw" style="background: var(--unpainted)"></i>Unpainted</span></div>
+          <div class="legend" id="army-legend"><span><i class="sw" style="background: var(--painted)"></i>Painted pts</span><span><i class="sw" style="background: var(--unpainted)"></i>Unpainted pts</span><span><i class="sw" style="background: var(--knight)"></i>Models</span></div>
           <div class="bars" id="army-bars"></div>
         </section>
 
         <section class="card" id="this-year">
           <div class="ch">
-            <div><h2 id="cmp-title">Painted this year vs Unpainted backlog</h2><p class="note">Hover a faction for this year's units.</p></div>
-            <div class="seg" role="group" aria-label="Measure" data-for="cmp">
-              <button type="button" data-m="models" aria-pressed="true">Models</button><button type="button" data-m="pts" aria-pressed="false">Points</button>
-            </div>
+            <div><h2 id="cmp-title">Painted this year vs Unpainted backlog</h2><p class="note">Top line points, bottom line models: painted this year / backlog. Hover a faction for this year's units.</p></div>
           </div>
           <div class="figs">
             <div><div class="l"><i class="sw" style="background: var(--painted)"></i><span id="f-done-label">Painted this year</span></div><div class="v" id="f-done">—</div></div>

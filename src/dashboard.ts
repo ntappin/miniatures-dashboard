@@ -12,52 +12,55 @@ import {
   yearVsBacklog,
   type FactionProgress,
 } from "./lib/stats";
-import { $, el, fmt, one, pair, pct, tooltip, type Measure } from "./ui";
+import { $, el, fmt, one, pair, pct, tooltip } from "./ui";
 
 // Charts -------------------------------------------------------------------
-function drawArmies(armies: Army[], m: Measure, tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
-  const pts = m === "pts";
-  const key = (a: Army) => (pts ? a.totalPts : a.models);
-  $("army-title").textContent = pts ? "Painted vs unpainted by army" : "Armies by scale";
-  $("army-note").textContent = pts
-    ? "Points per army, largest first. Click an army for its units and tasks."
-    : "Model count per army. Click an army for its units and tasks.";
-  $("army-legend").hidden = !pts;
-  const rows = [...armies].sort((a, b) => key(b) - key(a));
-  const max = Math.max(1, ...rows.map(key));
+/**
+ * One thin bar split into coloured parts, drawn as a share of `max`.
+ * Points and models sit on different scales, so each measure gets its own
+ * max (same idea as "Output by year") and the real value is in the label.
+ */
+function splitLine(parts: [number, string][], max: number, label: string) {
+  const row = el("div", "track");
+  const fill = el("div", "fill");
+  const total = parts.reduce((n, [v]) => n + v, 0);
+  fill.style.width = (total / max) * 70 + "%";
+  for (const [v, color] of parts) {
+    if (!v) continue;
+    const s = el("span");
+    s.style.background = color;
+    s.style.flex = `${v} 0 0`;
+    fill.append(s);
+  }
+  row.append(fill, el("span", "num", label));
+  return row;
+}
+
+function drawArmies(armies: Army[], tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
+  const rows = [...armies].sort((a, b) => b.totalPts - a.totalPts || b.models - a.models);
+  const maxPts = Math.max(1, ...rows.map((a) => a.totalPts));
+  const maxModels = Math.max(1, ...rows.map((a) => a.models));
   const wrap = $("army-bars");
   wrap.replaceChildren();
   for (const a of rows) {
-    const bar = el("div", "bar link");
+    const bar = el("div", "bar pair link");
     bar.tabIndex = 0;
     bar.setAttribute("role", "link");
     bar.setAttribute("aria-label", `Open ${a.army}`);
     bar.addEventListener("click", () => onArmy(a));
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter") onArmy(a); });
-    const track = el("div", "track");
-    const fill = el("div", "fill");
-    fill.style.width = (key(a) / max) * 70 + "%";
-    if (pts) {
-      const p = el("span");
-      p.style.background = "var(--painted)";
-      p.style.flex = `${a.paintedPts} 0 0`;
-      const u = el("span");
-      u.style.background = "var(--unpainted)";
-      u.style.flex = `${a.unpaintedPts} 0 0`;
-      fill.append(p, u);
-    } else {
-      const s = el("span");
-      s.style.background = "var(--knight)";
-      s.style.flex = "1 0 0";
-      fill.append(s);
-    }
-    track.append(fill, el("span", "num", fmt(key(a)) + (pts ? "" : " models")));
-    bar.append(el("div", "n", a.army), track);
+    const stack = el("div", "stack");
+    stack.append(
+      splitLine([[a.paintedPts, "var(--painted)"], [a.unpaintedPts, "var(--unpainted)"]], maxPts, `${fmt(a.totalPts)} pts`),
+      splitLine([[a.models, "var(--knight)"]], maxModels, `${fmt(a.models)} models`),
+    );
+    bar.append(el("div", "n", a.army), stack);
     bar.addEventListener("mousemove", (e) =>
       tip.show(e, `${a.army} · ${a.group}`, [
         ["var(--painted)", `Painted ${fmt(a.paintedPts)} pts`],
         ["var(--unpainted)", `Unpainted ${fmt(a.unpaintedPts)} pts`],
-        [null, `${pct(a.totalPts ? a.paintedPts / a.totalPts : 0)} painted · ${fmt(a.models)} models`],
+        ["var(--knight)", `${fmt(a.models)} models`],
+        [null, `${pct(a.totalPts ? a.paintedPts / a.totalPts : 0)} of points painted`],
       ]),
     );
     bar.addEventListener("mouseleave", () => tip.hide());
@@ -65,38 +68,31 @@ function drawArmies(armies: Army[], m: Measure, tip: ReturnType<typeof tooltip>,
   }
 }
 
-function drawYearVsBacklog(rows: FactionProgress[], m: Measure, year: number, tip: ReturnType<typeof tooltip>) {
-  const done = (r: FactionProgress) => (m === "pts" ? r.donePts : r.doneModels);
-  const left = (r: FactionProgress) => (m === "pts" ? r.backlogPts : r.backlogModels);
-  const unit = m === "pts" ? " pts" : " models";
-  const sorted = [...rows].sort((a, b) => done(b) + left(b) - (done(a) + left(a)));
-  const max = Math.max(1, ...sorted.map((r) => Math.max(done(r), left(r))));
+function drawYearVsBacklog(rows: FactionProgress[], year: number, tip: ReturnType<typeof tooltip>) {
+  const sorted = [...rows].sort((a, b) => b.donePts + b.backlogPts - (a.donePts + a.backlogPts));
+  const maxPts = Math.max(1, ...sorted.map((r) => r.donePts + r.backlogPts));
+  const maxModels = Math.max(1, ...sorted.map((r) => r.doneModels + r.backlogModels));
   const wrap = $("cmp-bars");
   wrap.replaceChildren();
   if (!sorted.length) {
     wrap.append(el("div", "empty", "Nothing logged for this year or the backlog yet."));
     return;
   }
-  const line = (v: number, color: string) => {
-    const row = el("div", "track");
-    const fill = el("div", "fill");
-    fill.style.width = (v / max) * 72 + "%";
-    fill.style.background = v ? color : "transparent";
-    row.append(fill, el("span", "num", fmt(v)));
-    return row;
-  };
   for (const r of sorted) {
     const bar = el("div", "bar pair");
     const stack = el("div", "stack");
-    stack.append(line(done(r), "var(--painted)"), line(left(r), "var(--progress)"));
+    stack.append(
+      splitLine([[r.donePts, "var(--painted)"], [r.backlogPts, "var(--progress)"]], maxPts, `${fmt(r.donePts)} / ${fmt(r.backlogPts)} pts`),
+      splitLine([[r.doneModels, "var(--painted)"], [r.backlogModels, "var(--progress)"]], maxModels, `${fmt(r.doneModels)} / ${fmt(r.backlogModels)} models`),
+    );
     bar.append(el("div", "n", r.faction), stack);
     bar.addEventListener("mousemove", (e) =>
       tip.show(
         e,
         r.faction,
         [
-          ["var(--painted)", `Worked on in ${year}: ${fmt(done(r))}${unit}`],
-          ["var(--progress)", `In progress: ${fmt(left(r))}${unit}`],
+          ["var(--painted)", `Painted in ${year}: ${fmt(r.donePts)} pts · ${fmt(r.doneModels)} models`],
+          ["var(--progress)", `Backlog: ${fmt(r.backlogPts)} pts · ${fmt(r.backlogModels)} models`],
         ],
         (t) => {
           if (!r.units.length) return;
@@ -279,26 +275,15 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
     }),
   );
 
-  // Charts and their Models/Points switches
-  const state: Record<string, Measure> = { army: "models", cmp: "models" };
+  // Charts
   const armyTip = tooltip($("by-army"));
   const cmpTip = tooltip($("this-year"));
   const yearsTip = tooltip($("trend"));
-  const draw: Record<string, () => void> = {
-    army: () => drawArmies(data.armies, state.army, armyTip, onArmy),
-    cmp: () => drawYearVsBacklog(progress, state.cmp, year, cmpTip),
+  const draw = {
+    army: () => drawArmies(data.armies, armyTip, onArmy),
+    cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
   };
-  document.querySelectorAll<HTMLElement>(".seg").forEach((group) =>
-    group.addEventListener("click", (e) => {
-      const btn = (e.target as HTMLElement).closest("button");
-      const k = group.dataset.for;
-      if (!btn || !k) return;
-      state[k] = btn.dataset.m as Measure;
-      group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      draw[k]();
-    }),
-  );
   Object.values(draw).forEach((d) => d());
   let resize: number | undefined;
   window.addEventListener("resize", () => {
