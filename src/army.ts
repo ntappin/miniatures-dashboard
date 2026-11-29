@@ -68,7 +68,7 @@ export function renderArmy(army: Army, data: Collection, store: Store) {
   const open = mine.filter((t) => t.status === "todo").length;
   $("army-task-count").textContent = mine.length ? `${open} to do · ${mine.length - open} done` : "";
   $("army-tasks-empty").hidden = mine.length > 0;
-  $("army-tasks-empty").textContent = store.canEdit ? "No tasks yet. Add the next step above." : "No tasks for this army right now.";
+  $("army-tasks-empty").textContent = "No tasks for this army right now.";
   $("task-form").hidden = !store.canEdit;
 
   // Units table

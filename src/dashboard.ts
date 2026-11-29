@@ -18,7 +18,7 @@ import { $, el, fmt, one, pair, pct, tooltip, type Measure } from "./ui";
 function drawArmies(armies: Army[], m: Measure, tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
   const pts = m === "pts";
   const key = (a: Army) => (pts ? a.totalPts : a.models);
-  $("army-title").textContent = pts ? "Painted vs unpainted by army" : "Models by army";
+  $("army-title").textContent = pts ? "Painted vs unpainted by army" : "Armies by scale";
   $("army-note").textContent = pts
     ? "Points per army, largest first. Click an army for its units and tasks."
     : "Model count per army. Click an army for its units and tasks.";
@@ -237,8 +237,8 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
     left.models += r.backlogModels;
   }
   $("t-umodels").textContent = backlog.length ? fmt(left.models) : "—";
-  $("cmp-title").textContent = `Worked on in ${year} vs still in progress`;
-  $("f-done-label").textContent = `Worked on in ${year}`;
+  $("cmp-title").textContent = `Painted in ${year} vs Unpainted backlog in ${year}`;
+  $("f-done-label").textContent = `Painted in ${year}`;
   pair($("f-done"), fmt(done.pts), "pts", fmt(done.models), "models");
   pair($("f-prog"), fmt(left.pts), "pts", fmt(left.models), "models");
   if (backlog.length && done.pts && done.models) pair($("f-ratio"), one(left.pts / done.pts) + "×", "pts", one(left.models / done.models) + "×", "models");
