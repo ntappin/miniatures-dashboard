@@ -29,19 +29,20 @@
       <div class="banner" id="banner" hidden></div>
 
       <section class="strip" aria-label="Totals">
-        <div class="group"><div class="glabel">Models</div><div class="tiles t2">
-          <div class="tile"><div class="l">Models</div><div class="v" id="t-models">—</div></div>
-          <div class="tile"><div class="l">Unpainted models</div><div class="v" id="t-umodels">—</div></div>
-        </div></div>
+        <div class="group"><div class="glabel">Models</div><div class="tiles t3">
+          <div class="tile k-models"><div class="l"><i class="sw"></i>Painted models</div><div class="v" id="t-pmodels">—</div></div>
+          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted models</div><div class="v" id="t-umodels">—</div></div>
+          <div class="tile"><div class="l">Total models</div><div class="v" id="t-models">—</div></div>
+        </div><div class="gbar" id="g-models" aria-hidden="true"></div></div>
         <div class="group"><div class="glabel">Points</div><div class="tiles t4">
+          <div class="tile k-painted"><div class="l"><i class="sw"></i>Painted pts</div><div class="v" id="t-painted">—</div></div>
+          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted pts</div><div class="v" id="t-unpainted">—</div></div>
           <div class="tile"><div class="l">Total points</div><div class="v" id="t-total">—</div></div>
-          <div class="tile"><div class="l">Painted pts</div><div class="v" id="t-painted">—</div></div>
-          <div class="tile"><div class="l">Unpainted pts</div><div class="v" id="t-unpainted">—</div></div>
-          <div class="tile"><div class="l">Painted share</div><div class="v" id="t-share">—</div></div>
-        </div></div>
+          <div class="tile k-painted"><div class="l">Painted share</div><div class="v" id="t-share">—</div></div>
+        </div><div class="gbar" id="g-points" aria-hidden="true"></div></div>
       </section>
 
-      <section class="card nextup" id="next-up">
+      <section class="card nextup" id="next-up" hidden>
         <div class="ch"><h2>Next up</h2><span class="note" id="next-more"></span></div>
         <ul class="tasks" id="next-tasks"></ul>
         <p class="empty" id="next-empty">No open tasks. Open an army to add one.</p>
@@ -92,6 +93,13 @@
               <tbody></tbody>
             </table>
           </div>
+        </section>
+        <section class="card wide" id="gunpla" hidden>
+          <div class="ch">
+            <div><h2>Gunpla</h2><p class="note" id="gunpla-note">Kits by grade, split by how far along they are. Hover a grade for its kits.</p></div>
+          </div>
+          <div class="legend"><span><i class="sw" style="background: var(--painted)"></i>Done</span><span><i class="sw g-painted"></i>Painted</span><span><i class="sw g-built"></i>Built</span><span><i class="sw" style="background: var(--unpainted)"></i>Unbuilt</span></div>
+          <div class="bars" id="gunpla-bars"></div>
         </section>
       </div>
       </main>
