@@ -219,7 +219,7 @@ const stageColor = (st: GunplaStage) => STAGES.find((x) => x.stage === st)?.colo
 const kitLabel = (k: GunplaKit) => `${k.name}${k.series ? ` (${k.series})` : ""} — ${k.status || "unbuilt"}`;
 
 /** Gunpla kits per grade, one block per kit, ordered done → unbuilt. */
-function drawGunpla(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip>) {
+function drawGunpla(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip>, timelineTip: ReturnType<typeof tooltip>) {
   const card = $("gunpla");
   card.hidden = !kits.length;
   if (!kits.length) return;
@@ -266,7 +266,7 @@ function drawGunpla(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof toolti
     bar.addEventListener("mouseleave", () => tip.hide());
     wrap.append(bar);
   }
-  drawGantt(owned.concat(kits.filter((k) => k.stage === "gone")), asOf, tip);
+  drawGantt(owned.concat(kits.filter((k) => k.stage === "gone")), asOf, timelineTip);
   drawStatusBoard(kits);
 }
 
@@ -454,6 +454,18 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   $("t-pmodels").textContent = backlog.length ? fmt(t.models - unpaintedModels) : "—";
   groupBar("g-models", backlog.length ? [[t.models - unpaintedModels, "var(--knight)"], [unpaintedModels, "var(--unpainted)"]] : []);
   groupBar("g-points", [[t.paintedPts, "var(--painted)"], [t.unpaintedPts, "var(--unpainted)"]]);
+
+  // Gunpla tiles: built counts anything built or further along; the bar splits every owned kit by step.
+  const kits = (data.gunpla ?? []).filter((k) => k.stage !== "gone");
+  $("g-gunpla-group").hidden = !kits.length;
+  if (kits.length) {
+    const n = (st: GunplaStage[]) => kits.filter((k) => st.includes(k.stage)).reduce((x, k) => x + k.count, 0);
+    const owned = n(["unbuilt", "building", "built", "painting", "painted"]);
+    const ofOwned = (id: string, v: number) => $(id).replaceChildren(document.createTextNode(fmt(v) + " "), el("small", undefined, `/ ${fmt(owned)}`));
+    ofOwned("t-gbuilt", n(["built", "painting", "painted"]));
+    ofOwned("t-gpainted", n(["painted"]));
+    groupBar("g-gunpla", STAGES.map((st) => [n([st.stage]), st.color] as [number, string]));
+  }
   $("cmp-title").textContent = `Painted in ${year} vs Unpainted backlog in ${year}`;
   $("f-done-label").textContent = `Painted in ${year}`;
   pair($("f-done"), fmt(done.pts), "pts", fmt(done.models), "models");
@@ -500,12 +512,13 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   const armyTip = tooltip($("by-army"));
   const cmpTip = tooltip($("this-year"));
   const yearsTip = tooltip($("trend"));
-  const gunplaTip = tooltip($("gunpla"));
+  const gunplaTip = tooltip($("gunpla-grade"));
+  const timelineTip = tooltip($("gunpla-timeline"));
   const draw = {
     army: () => drawArmies(data.armies, data.projects, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
-    gunpla: () => drawGunpla(data.gunpla ?? [], asOf, gunplaTip),
+    gunpla: () => drawGunpla(data.gunpla ?? [], asOf, gunplaTip, timelineTip),
   };
   Object.values(draw).forEach((d) => d());
   let resize: number | undefined;
