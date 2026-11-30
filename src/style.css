@@ -36,12 +36,28 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .head p { margin: 0; color: var(--muted); }
 .head b { color: var(--fg); font-weight: 600; }
 .asof { margin-left: auto; font-size: .78rem; color: var(--muted); }
-.strip { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.strip { display: grid; grid-template-columns: 3fr 4fr; gap: 10px; }
 .group { min-width: 0; }
 .glabel { font-family: var(--display); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: .78rem; color: var(--muted); margin: 0 0 4px 2px; }
 .tiles { display: grid; gap: 8px; }
 .t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Tiles carry the colour of the chart series they count. */
+.tile { border-top: 3px solid var(--line); }
+.tile.k-painted { border-top-color: var(--painted); }
+.tile.k-models { border-top-color: var(--knight); }
+.tile.k-unpainted { border-top-color: var(--unpainted); }
+.tile .sw { display: none; }
+.tile.k-painted .sw { display: inline-block; background: var(--painted); }
+.tile.k-models .sw { display: inline-block; background: var(--knight); }
+.tile.k-unpainted .sw { display: inline-block; background: var(--unpainted); }
+.gbar { display: flex; gap: 2px; height: .45rem; margin-top: 6px; border-radius: 3px; overflow: hidden; }
+.gbar span { height: 100%; }
+.grid > .wide { grid-column: 1 / -1; }
+.g-built { background: color-mix(in srgb, var(--painted) 35%, var(--panel)); }
+.g-painted { background: color-mix(in srgb, var(--painted) 65%, var(--panel)); }
+.gbars-row .fill { height: 1.1rem; gap: 2px; border-radius: 3px; }
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }
 .tile .l { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .v { font-family: var(--display); font-weight: 600; font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.15; }

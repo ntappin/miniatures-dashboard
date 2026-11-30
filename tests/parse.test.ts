@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
+import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseGunpla, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -127,5 +127,34 @@ describe("filling gaps from the army tabs", () => {
 
   it("works the same through parseProjects", () => {
     expect(parseProjects(grid, units)).toEqual(projects);
+  });
+});
+
+describe("parseGunpla", () => {
+  // Rows as they are on the gunpla tab.
+  const grid = [
+    ["", "", "", "", "", "", "", ""],
+    ["40k unit", "scale", "series", "count", "status", "gunplay fandom", "release year", "next steps"],
+    ["Barbatos", "MGSD", "IBO", "1", "painted", "", "2023", "dissassemble, panel line"],
+    ["gusion", "hg", "IBO", "1", "done", "", "2015", "done"],
+    ["RX-93 Gundam 7-Eleven", "EG", "UC", "1", "built and stickered", "", "2020", ""],
+    ["Jesta Cannon Clear", "MG", "Unicorn", "1", "unbuilt", "", "2015", ""],
+    ["RMS-108 Marasai", "hg", "UC", "1", "given away", "", "2005", ""],
+    ["YM-02 Kenbu", "1/144", "AMAIM", "1", "built", "", "2021", "paint"],
+    ["", "", "", "", "", "left/top", "", ""],
+  ];
+  const kits = parseGunpla(grid);
+
+  it("reads every kit row below the header", () => {
+    expect(kits.map((k) => k.name)).toEqual(["Barbatos", "gusion", "RX-93 Gundam 7-Eleven", "Jesta Cannon Clear", "RMS-108 Marasai", "YM-02 Kenbu"]);
+  });
+  it("tidies grades and keeps scales as written", () => {
+    expect(kits.map((k) => k.grade)).toEqual(["MGSD", "HG", "EG", "MG", "HG", "1/144"]);
+  });
+  it("reads the status as a stage", () => {
+    expect(kits.map((k) => k.stage)).toEqual(["painted", "done", "built", "unbuilt", "gone", "built"]);
+  });
+  it("returns nothing without a header", () => {
+    expect(parseGunpla([["a", "b"]])).toEqual([]);
   });
 });

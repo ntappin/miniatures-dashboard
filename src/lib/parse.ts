@@ -1,4 +1,4 @@
-import type { Army, Project } from "./types";
+import type { Army, Project, GunplaKit, GunplaStage } from "./types";
 
 /** A sheet tab as rows of cell text, the shape both the Sheets API and a CSV export give. */
 export type Grid = string[][];
@@ -165,6 +165,51 @@ export function parseProjectsDetailed(grid: Grid, units: ArmyTabUnit[] = []): Pa
 /** Unit rows from the "in progress" tab; see parseProjectsDetailed. */
 export function parseProjects(grid: Grid, units: ArmyTabUnit[] = []): Project[] {
   return parseProjectsDetailed(grid, units).projects;
+}
+
+/** Reads a gunpla status ("built and stickered", "given away"...) as a stage. */
+export function gunplaStage(status: string): GunplaStage {
+  const s = status.toLowerCase();
+  if (/given|sold|gone/.test(s)) return "gone";
+  if (/\bdone\b|finished|complete/.test(s)) return "done";
+  if (/paint/.test(s)) return "painted";
+  if (/unbuilt|unopened|^$/.test(s)) return "unbuilt";
+  if (/built|stickered|assembled/.test(s)) return "built";
+  return "unbuilt";
+}
+
+/** Tidies a grade: "hg" → "HG", "mgsd" → "MGSD"; scales like "1/144" or "30mm" stay as they are. */
+export function gunplaGrade(grade: string): string {
+  const g = grade.trim();
+  return /^[a-z]+$/i.test(g) ? g.toUpperCase() : g;
+}
+
+/**
+ * Reads kits from the gunpla tab: the header row is the one with "scale"
+ * and "status", and every row below with a kit name in the first column counts.
+ */
+export function parseGunpla(grid: Grid): GunplaKit[] {
+  const header = grid.findIndex((r) => r.some((c) => c.trim().toLowerCase() === "scale") && r.some((c) => c.trim().toLowerCase() === "status"));
+  if (header < 0) return [];
+  const col = (name: RegExp) => grid[header].findIndex((c) => name.test(c.trim().toLowerCase()));
+  const at = { grade: col(/^scale$/), series: col(/^series$/), count: col(/^count$/), status: col(/^status$/), release: col(/release/) };
+  const kits: GunplaKit[] = [];
+  for (const row of grid.slice(header + 1)) {
+    const name = cell(row, 0);
+    if (!name) continue;
+    const status = at.status >= 0 ? cell(row, at.status) : "";
+    const count = at.count >= 0 ? num(cell(row, at.count)) : 1;
+    kits.push({
+      name,
+      grade: gunplaGrade(at.grade >= 0 ? cell(row, at.grade) : "") || "Other",
+      series: at.series >= 0 ? cell(row, at.series) : "",
+      count: count > 0 ? count : 1,
+      status,
+      stage: gunplaStage(status),
+      release: at.release >= 0 ? cell(row, at.release) : "",
+    });
+  }
+  return kits;
 }
 
 /** Splits CSV text into rows of cells, handling quoted fields. */

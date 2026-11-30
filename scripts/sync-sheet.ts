@@ -13,7 +13,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { armyForFaction } from "../src/lib/armies";
-import { parseArmies, parseArmyTab, parseProjectsDetailed, type ArmyTabUnit, type Grid } from "../src/lib/parse";
+import { parseArmies, parseArmyTab, parseGunpla, parseProjectsDetailed, type ArmyTabUnit, type Grid } from "../src/lib/parse";
 import { rowsToTasks, TASKS_TAB } from "../src/lib/task-rows";
 import { rowsToLog, WORKLOG_TAB } from "../src/lib/worklog";
 import type { Collection } from "../src/lib/types";
@@ -64,9 +64,9 @@ async function readArmyTabs(sheetId: string, token: string, armies: Collection["
   );
 }
 
-/** An app tab (tasks, work log), or null when it doesn't exist yet: the app creates it on the first edit. */
-async function readAppTab(sheetId: string, token: string, tab: string): Promise<Grid | null> {
-  const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`'${tab}'!A1:G5000`)}`);
+/** A tab (tasks, work log, gunpla), or null when it doesn't exist: the app creates the tasks and log tabs on the first edit. */
+async function readAppTab(sheetId: string, token: string, tab: string, cols = "A1:G5000"): Promise<Grid | null> {
+  const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(`'${tab}'!${cols}`)}`);
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   const body = (await res.json()) as { values?: unknown[][]; error?: { message: string } };
   if (res.status === 400 && /Unable to parse range/i.test(body.error?.message ?? "")) return null;
@@ -86,12 +86,17 @@ async function main() {
   const armies = parseArmies(tabs.armies);
   const units = await readArmyTabs(sheetId, token, armies);
   const { projects, warnings } = parseProjectsDetailed(tabs.projects, units);
+  const gunplaRows = await readAppTab(sheetId, token, "gunpla", "A1:J500");
+  const gunpla = gunplaRows ? parseGunpla(gunplaRows) : [];
+  if (gunplaRows === null) console.log("No gunpla tab on the sheet; skipping gunpla.");
+  else console.log(`Synced ${gunpla.length} gunpla kits.`);
   const data: Collection = {
     generatedAt: new Date().toISOString(),
     origin: "sheet",
     armies,
     projects,
     ...(warnings.length ? { warnings } : {}),
+    ...(gunpla.length ? { gunpla } : {}),
   };
   for (const w of warnings) console.log(`In progress tab: ${w}`);
   await mkdir(dirname(OUT), { recursive: true });

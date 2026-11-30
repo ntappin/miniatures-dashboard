@@ -41,4 +41,22 @@ export interface Collection {
   projects: Project[];
   /** Problems found reading the in progress tab, shown on the dashboard. */
   warnings?: string[];
+  /** Gunpla kits from the gunpla tab. */
+  gunpla?: GunplaKit[];
+}
+
+/** Where a gunpla kit is at, from its status on the gunpla tab. */
+export type GunplaStage = "unbuilt" | "built" | "painted" | "done" | "gone";
+
+/** One kit from the gunpla tab. */
+export interface GunplaKit {
+  name: string;
+  /** Grade or scale as written on the sheet, tidied: HG, MG, RG, EG, MGSD, 30mm... */
+  grade: string;
+  series: string;
+  count: number;
+  /** The status as written on the sheet. */
+  status: string;
+  stage: GunplaStage;
+  release: string;
 }

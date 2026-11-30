@@ -1,4 +1,4 @@
-import type { Army, Collection, Project, TimeLog } from "./lib/types";
+import type { Army, Collection, GunplaKit, GunplaStage, Project, TimeLog } from "./lib/types";
 import {
   armyModelSplit,
   biggestPile,
@@ -205,6 +205,76 @@ function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
 }
 
 // Page ---------------------------------------------------------------------
+const STAGES: { stage: Exclude<GunplaStage, "gone">; label: string; color: string }[] = [
+  { stage: "done", label: "Done", color: "var(--painted)" },
+  { stage: "painted", label: "Painted", color: "color-mix(in srgb, var(--painted) 65%, var(--panel))" },
+  { stage: "built", label: "Built", color: "color-mix(in srgb, var(--painted) 35%, var(--panel))" },
+  { stage: "unbuilt", label: "Unbuilt", color: "var(--unpainted)" },
+];
+
+/** Gunpla kits per grade, one bar each, split from done (darkest) to unbuilt. */
+function drawGunpla(kits: GunplaKit[], tip: ReturnType<typeof tooltip>) {
+  const card = $("gunpla");
+  card.hidden = !kits.length;
+  if (!kits.length) return;
+  const owned = kits.filter((k) => k.stage !== "gone");
+  const gone = kits.filter((k) => k.stage === "gone").reduce((n, k) => n + k.count, 0);
+  const total = owned.reduce((n, k) => n + k.count, 0);
+  const count = (list: GunplaKit[], st: GunplaStage) => list.filter((k) => k.stage === st).reduce((n, k) => n + k.count, 0);
+  const builtUp = total - count(owned, "unbuilt");
+  $("gunpla-note").textContent =
+    `${fmt(total)} kits: ${fmt(builtUp)} built or further, ${fmt(count(owned, "unbuilt"))} unbuilt` +
+    (gone ? `, plus ${fmt(gone)} given away (not shown)` : "") + ". Hover a grade for its kits.";
+  const grades = [...new Set(owned.map((k) => k.grade))]
+    .map((g) => ({ grade: g, kits: owned.filter((k) => k.grade === g) }))
+    .map((g) => ({ ...g, n: g.kits.reduce((n, k) => n + k.count, 0) }))
+    .sort((a, b) => b.n - a.n || a.grade.localeCompare(b.grade));
+  const max = Math.max(1, ...grades.map((g) => g.n));
+  const wrap = $("gunpla-bars");
+  wrap.replaceChildren();
+  for (const g of grades) {
+    const bar = el("div", "bar gbars-row");
+    const track = el("div", "track");
+    const fill = el("div", "fill");
+    fill.style.width = (g.n / max) * 75 + "%";
+    for (const st of STAGES) {
+      const v = count(g.kits, st.stage);
+      if (!v) continue;
+      const seg = el("span");
+      seg.style.background = st.color;
+      seg.style.flex = `${v} 0 0`;
+      fill.append(seg);
+    }
+    track.append(fill, el("span", "num", `${fmt(g.n)} ${g.n === 1 ? "kit" : "kits"}`));
+    bar.append(el("div", "n", g.grade), track);
+    bar.addEventListener("mousemove", (e) =>
+      tip.show(
+        e,
+        `${g.grade} · ${fmt(g.n)} ${g.n === 1 ? "kit" : "kits"}`,
+        STAGES.filter((st) => count(g.kits, st.stage)).map((st) => [st.color, `${st.label}: ${fmt(count(g.kits, st.stage))}`] as [string, string]),
+        (t) => {
+          for (const k of g.kits) t.append(el("div", undefined, `${k.name}${k.series ? ` (${k.series})` : ""} — ${k.status || "unbuilt"}`));
+        },
+      ),
+    );
+    bar.addEventListener("mouseleave", () => tip.hide());
+    wrap.append(bar);
+  }
+}
+
+/** A thin bar under a group of tiles, split the same way as the chart below. */
+function groupBar(id: string, parts: [number, string][]) {
+  const bar = $(id);
+  bar.replaceChildren();
+  for (const [v, color] of parts) {
+    if (!(v > 0)) continue;
+    const s = el("span");
+    s.style.background = color;
+    s.style.flex = `${v} 0 0`;
+    bar.append(s);
+  }
+}
+
 export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: Army) => void) {
   const asOf = new Date(data.generatedAt);
   const year = asOf.getUTCFullYear();
@@ -240,7 +310,11 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
     left.pts += r.backlogPts;
     left.models += r.backlogModels;
   }
-  $("t-umodels").textContent = backlog.length ? fmt(left.models) : "—";
+  const unpaintedModels = Math.min(t.models, left.models);
+  $("t-umodels").textContent = backlog.length ? fmt(unpaintedModels) : "—";
+  $("t-pmodels").textContent = backlog.length ? fmt(t.models - unpaintedModels) : "—";
+  groupBar("g-models", backlog.length ? [[t.models - unpaintedModels, "var(--knight)"], [unpaintedModels, "var(--unpainted)"]] : []);
+  groupBar("g-points", [[t.paintedPts, "var(--painted)"], [t.unpaintedPts, "var(--unpainted)"]]);
   $("cmp-title").textContent = `Painted in ${year} vs Unpainted backlog in ${year}`;
   $("f-done-label").textContent = `Painted in ${year}`;
   pair($("f-done"), fmt(done.pts), "pts", fmt(done.models), "models");
@@ -287,10 +361,12 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   const armyTip = tooltip($("by-army"));
   const cmpTip = tooltip($("this-year"));
   const yearsTip = tooltip($("trend"));
+  const gunplaTip = tooltip($("gunpla"));
   const draw = {
     army: () => drawArmies(data.armies, data.projects, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
+    gunpla: () => drawGunpla(data.gunpla ?? [], gunplaTip),
   };
   Object.values(draw).forEach((d) => d());
   let resize: number | undefined;
