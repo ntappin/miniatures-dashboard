@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
+import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, gunplaStage, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -152,7 +152,7 @@ describe("parseGunpla", () => {
     expect(kits.map((k) => k.grade)).toEqual(["MGSD", "HG", "EG", "MG", "HG", "1/144"]);
   });
   it("reads the status as a stage", () => {
-    expect(kits.map((k) => k.stage)).toEqual(["painted", "done", "built", "unbuilt", "gone", "built"]);
+    expect(kits.map((k) => k.stage)).toEqual(["painted", "painted", "built", "unbuilt", "gone", "built"]);
   });
   it("returns nothing without a header", () => {
     expect(parseGunpla([["a", "b"]])).toEqual([]);
@@ -191,6 +191,14 @@ describe("parseGunpla build dates", () => {
       ["2023-01-01", "2024-03-31"],
       [undefined, "2024-12-31"],
       [undefined, undefined],
+    ]);
+  });
+});
+
+describe("gunplaStage", () => {
+  it("reads the in-progress steps between unbuilt, built and painted", () => {
+    expect(["unbuilt", "building", "built", "built and stickered", "painting", "painted", "done", "given away", ""].map(gunplaStage)).toEqual([
+      "unbuilt", "building", "built", "built", "painting", "painted", "painted", "gone", "unbuilt",
     ]);
   });
 });

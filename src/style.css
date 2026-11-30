@@ -57,6 +57,17 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .grid > .wide { grid-column: 1 / -1; }
 .gbars-row .fill { height: 1.1rem; gap: 2px; border-radius: 0; overflow: visible; }
 .gbars-row .fill span { flex: 1 0 0; border-radius: 2px; min-width: 3px; }
+.gboard { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 8px; align-items: start; }
+.gb-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gb-head { display: flex; align-items: center; gap: 2px; font-size: .78rem; color: var(--muted); padding-bottom: 4px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.gb-head b { margin-left: auto; color: var(--fg); font-family: var(--display); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.gb-kit { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; font-size: .76rem; padding: 4px 7px; border: 1px solid var(--line); border-left: 4px solid; border-radius: 4px; background: var(--panel); min-width: 0; }
+.gb-col.active .gb-kit { border-style: dashed; border-left-style: solid; }
+.gb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gb-grade { color: var(--muted); font-size: .68rem; flex: none; }
+.gb-none { font-size: .74rem; color: var(--muted); font-style: italic; padding: 2px 0; }
+.gb-gone { margin-top: 8px; }
+@media (max-width: 48rem) { .gboard { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); } }
 #gunpla .sub { font-family: var(--display); font-weight: 600; font-size: 1rem; margin: 18px 0 2px; }
 .gantt { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
 .gantt-row { display: grid; grid-template-columns: minmax(5.5rem, 12rem) minmax(0, 1fr); gap: 8px; align-items: center; font-size: .78rem; }

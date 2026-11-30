@@ -207,10 +207,12 @@ function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
 }
 
 // Page ---------------------------------------------------------------------
-const STAGES: { stage: Exclude<GunplaStage, "gone">; label: string; color: string }[] = [
-  { stage: "done", label: "Done", color: "var(--painted)" },
-  { stage: "painted", label: "Painted", color: "var(--knight)" },
+/** Gunpla steps from finished to not started. In-progress steps are a lighter tint of where they're headed. */
+const STAGES: { stage: Exclude<GunplaStage, "gone">; label: string; color: string; active?: boolean }[] = [
+  { stage: "painted", label: "Painted", color: "var(--painted)" },
+  { stage: "painting", label: "Painting", color: "color-mix(in srgb, var(--painted) 45%, var(--panel))", active: true },
   { stage: "built", label: "Built", color: "var(--progress)" },
+  { stage: "building", label: "Building", color: "color-mix(in srgb, var(--progress) 45%, var(--panel))", active: true },
   { stage: "unbuilt", label: "Unbuilt", color: "var(--unpainted)" },
 ];
 const stageColor = (st: GunplaStage) => STAGES.find((x) => x.stage === st)?.color ?? "var(--unpainted)";
@@ -265,6 +267,37 @@ function drawGunpla(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof toolti
     wrap.append(bar);
   }
   drawGantt(owned.concat(kits.filter((k) => k.stage === "gone")), asOf, tip);
+  drawStatusBoard(kits);
+}
+
+/** Every kit in a column for its step, from unbuilt to painted, with given-away kits listed underneath. */
+function drawStatusBoard(kits: GunplaKit[]) {
+  const board = $("gunpla-board");
+  board.replaceChildren();
+  for (const st of [...STAGES].reverse()) {
+    const inStep = kits.filter((k) => k.stage === st.stage).sort((a, b) => a.grade.localeCompare(b.grade) || a.name.localeCompare(b.name));
+    const n = inStep.reduce((x, k) => x + k.count, 0);
+    const col = el("div", "gb-col" + (st.active ? " active" : ""));
+    const head = el("div", "gb-head");
+    const sw = el("i", "sw");
+    sw.style.background = st.color;
+    head.append(sw, el("span", undefined, st.label), el("b", undefined, fmt(n)));
+    col.append(head);
+    for (const k of inStep) {
+      const chip = el("div", "gb-kit");
+      chip.style.borderLeftColor = st.color;
+      if (st.active) chip.style.borderColor = st.color;
+      chip.title = kitLabel(k);
+      chip.append(el("span", "gb-name", k.name + (k.count > 1 ? ` ×${k.count}` : "")), el("span", "gb-grade", k.grade));
+      col.append(chip);
+    }
+    if (!inStep.length) col.append(el("div", "gb-none", "None"));
+    board.append(col);
+  }
+  const gone = kits.filter((k) => k.stage === "gone");
+  const foot = $("gunpla-gone");
+  foot.hidden = !gone.length;
+  foot.textContent = gone.length ? `Given away: ${gone.map((k) => k.name).join(", ")}` : "";
 }
 
 const DAY = 86400000;
@@ -280,7 +313,7 @@ function drawGantt(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip
   const wrap = $("gunpla-gantt");
   const note = $("gantt-note");
   wrap.replaceChildren();
-  const built = kits.filter((k) => k.stage === "built" || k.stage === "painted" || k.stage === "done");
+  const built = kits.filter((k) => k.stage === "built" || k.stage === "painting" || k.stage === "painted");
   const dated = kits
     .filter((k) => k.started || k.finished)
     .map((k) => {
