@@ -1,29 +1,32 @@
 /* Layout: one-screen dashboard — header, grouped stat strip, 2×2 grid of cards (standing / this year / over time / speed) */
 :root {
-  --bg: #f2f4f1;
-  --panel: #ffffff;
-  --fg: #1b211e;
-  --muted: #5d6762;
-  --line: #dde2dd;
-  --painted: #2f7d6d;
-  --progress: #c08a2e;
-  --unpainted: #cfd6d1;
-  --knight: #6a5fa8;
-  --bad: #b3412e;
-  --on-accent: #ffffff;
+  /* Natural pigment palette, one per process colour:
+     woad/indigo (cyan), cochineal (magenta), Indian yellow (yellow),
+     lamp black and sepia greys (key) on unbleached paper. */
+  --bg: #f3efe7;
+  --panel: #fdfbf7;
+  --fg: #1f1b16;
+  --muted: #6b6359;
+  --line: #e4ddd1;
+  --painted: #245c9e;
+  --progress: #e09b00;
+  --unpainted: #d6cfc3;
+  --knight: #9b2257;
+  --bad: #c1392b;
+  --on-accent: #fdfbf7;
   --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #121614; --panel: #1a201d; --fg: #e6ebe7; --muted: #98a39d; --line: #2c3430;
-    --painted: #4fb39c; --progress: #d9a443; --unpainted: #3a4440; --knight: #9b90dc; --bad: #e07a63; --on-accent: #0f1412;
+    --bg: #15130f; --panel: #1e1b17; --fg: #ece6dc; --muted: #a59c8f; --line: #332e27;
+    --painted: #5a8fd6; --progress: #cf9540; --unpainted: #3d3730; --knight: #d4568c; --bad: #e0705f; --on-accent: #15130f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #121614; --panel: #1a201d; --fg: #e6ebe7; --muted: #98a39d; --line: #2c3430;
-  --painted: #4fb39c; --progress: #d9a443; --unpainted: #3a4440; --knight: #9b90dc; --bad: #e07a63; --on-accent: #0f1412;
+  --bg: #15130f; --panel: #1e1b17; --fg: #ece6dc; --muted: #a59c8f; --line: #332e27;
+  --painted: #5a8fd6; --progress: #cf9540; --unpainted: #3d3730; --knight: #d4568c; --bad: #e0705f; --on-accent: #15130f;
   color-scheme: dark;
 }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 13px; }
