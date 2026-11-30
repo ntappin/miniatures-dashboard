@@ -75,8 +75,11 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .gantt-track { position: relative; height: .9rem; }
 .gantt-axis .gantt-track { height: 1.1rem; border-bottom: 1px solid var(--line); }
 .gantt-year { position: absolute; top: 0; font-size: .7rem; color: var(--muted); padding-left: 3px; border-left: 1px solid var(--line); height: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.gantt-year.q { border-left-style: dotted; }
+.gantt-mark { position: absolute; top: 50%; width: .62rem; height: .62rem; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--panel); }
+.sw.dot { border-radius: 50%; }
 .gantt-line { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
-.gantt-bar { position: absolute; top: 0; height: 100%; border-radius: 3px; border: 1px solid transparent; box-sizing: border-box; }
+.gantt-bar { position: absolute; top: 20%; height: 60%; border-radius: 3px; border: 1px solid transparent; box-sizing: border-box; }
 .gantt-bar.open { background: transparent !important; border-style: dashed; }
 .gantt-row:hover .gantt-bar { outline: 2px solid var(--muted); outline-offset: 1px; }
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }

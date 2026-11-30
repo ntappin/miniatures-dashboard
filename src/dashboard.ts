@@ -300,40 +300,42 @@ function drawStatusBoard(kits: GunplaKit[]) {
   foot.textContent = gone.length ? `Given away: ${gone.map((k) => k.name).join(", ")}` : "";
 }
 
-const DAY = 86400000;
 const toTime = (d: string) => Date.parse(d + "T00:00:00Z");
-const monthYear = (d: string) => new Date(toTime(d)).toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /**
- * When each built kit was built: one row per kit with a start or finish
- * date on the gunpla tab, a bar from started to finished, coloured by stage.
- * A kit with only one date gets a short bar at that date.
+ * When each kit was built and painted: one row per kit with a date, a
+ * yellow mark on the day it was built and an indigo mark on the day it was
+ * painted, with a bar for the painting stretch between them. A kit still
+ * being painted gets an open bar up to today.
  */
 function drawGantt(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip>) {
   const wrap = $("gunpla-gantt");
   const note = $("gantt-note");
+  const legend = $("gantt-legend");
   wrap.replaceChildren();
-  const built = kits.filter((k) => k.stage === "built" || k.stage === "painting" || k.stage === "painted");
-  const dated = kits
-    .filter((k) => k.started || k.finished)
+  const now = asOf.getTime();
+  const builtUp = kits.filter((k) => k.stage === "built" || k.stage === "painting" || k.stage === "painted");
+  const rows = kits
+    .filter((k) => k.started || k.built || k.painted)
     .map((k) => {
-      const start = toTime(k.started ?? k.finished!);
-      let end = k.finished ? toTime(k.finished) + DAY : start + 30 * DAY;
-      if (!k.finished && k.started && k.stage === "unbuilt") end = Math.max(end, asOf.getTime());
-      return { k, start, end: Math.max(end, start + 14 * DAY), open: !k.finished };
+      const t = { started: k.started && toTime(k.started), built: k.built && toTime(k.built), painted: k.painted && toTime(k.painted) };
+      const first = Math.min(...[t.started, t.built, t.painted].filter((x): x is number => typeof x === "number"));
+      const paintTo = t.painted || (k.stage === "painting" ? now : undefined);
+      const last = Math.max(first, paintTo ?? 0, t.built || 0);
+      return { k, t, first, last, paintTo, open: !t.painted && k.stage === "painting" };
     })
-    .sort((a, b) => a.start - b.start || a.end - b.end);
-  const undated = built.filter((k) => !k.started && !k.finished).length;
-  if (!dated.length) {
-    note.textContent =
-      'Add "started" and "finished" columns to the gunpla tab, with a year (2024) or month (Mar 2025), to see when each kit was built.';
+    .sort((a, b) => (a.t.built || a.first) - (b.t.built || b.first) || a.first - b.first);
+  const undated = builtUp.filter((k) => !k.started && !k.built && !k.painted);
+  legend.hidden = !rows.length;
+  if (!rows.length) {
+    note.textContent = 'Add "date built" and "date painted" columns to the gunpla tab to see when each kit was built and painted.';
     return;
   }
   note.textContent =
-    "Each built kit from when it was started to when it was finished." +
-    (undated ? ` ${fmt(undated)} built ${undated === 1 ? "kit has" : "kits have"} no dates yet.` : "");
-  const y0 = new Date(Math.min(...dated.map((d) => d.start))).getUTCFullYear();
-  const y1 = Math.max(new Date(Math.max(...dated.map((d) => d.end - DAY))).getUTCFullYear(), y0);
+    "When each kit was built and painted, with the painting stretch between." +
+    (undated.length ? ` No dates yet for ${undated.map((k) => k.name).join(", ")}.` : "");
+  const y0 = new Date(Math.min(...rows.map((r) => r.first))).getUTCFullYear();
+  const y1 = Math.max(new Date(Math.max(...rows.map((r) => r.last))).getUTCFullYear(), y0);
   const t0 = Date.UTC(y0, 0, 1);
   const t1 = Date.UTC(y1 + 1, 0, 1);
   const pos = (t: number) => ((t - t0) / (t1 - t0)) * 100;
@@ -341,15 +343,23 @@ function drawGantt(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip
   const axis = el("div", "gantt-row gantt-axis");
   const axisTrack = el("div", "gantt-track");
   for (let y = y0; y <= y1; y++) {
-    const tick = el("span", "gantt-year", String(y));
-    tick.style.left = pos(Date.UTC(y, 0, 1)) + "%";
-    tick.style.width = pos(Date.UTC(y + 1, 0, 1)) - pos(Date.UTC(y, 0, 1)) + "%";
-    axisTrack.append(tick);
+    for (let q = 0; q < 4; q++) {
+      const tick = el("span", "gantt-year" + (q ? " q" : ""), q ? "" : String(y));
+      tick.style.left = pos(Date.UTC(y, q * 3, 1)) + "%";
+      tick.style.width = pos(Date.UTC(y, q * 3 + 3, 1)) - pos(Date.UTC(y, q * 3, 1)) + "%";
+      axisTrack.append(tick);
+    }
   }
   axis.append(el("div", "n"), axisTrack);
   wrap.append(axis);
 
-  for (const d of dated) {
+  const mark = (t: number, color: string) => {
+    const m = el("span", "gantt-mark");
+    m.style.left = pos(t) + "%";
+    m.style.background = color;
+    return m;
+  };
+  for (const r of rows) {
     const row = el("div", "gantt-row");
     const track = el("div", "gantt-track");
     for (let y = y0 + 1; y <= y1; y++) {
@@ -357,19 +367,33 @@ function drawGantt(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip
       line.style.left = pos(Date.UTC(y, 0, 1)) + "%";
       track.append(line);
     }
-    const bar = el("span", "gantt-bar" + (d.open ? " open" : ""));
-    bar.style.left = pos(d.start) + "%";
-    bar.style.width = Math.max(0.8, pos(d.end) - pos(d.start)) + "%";
-    bar.style.background = stageColor(d.k.stage);
-    bar.style.borderColor = stageColor(d.k.stage);
-    track.append(bar);
-    row.append(el("div", "n", d.k.name), track);
+    if (r.t.started && r.t.built && r.t.built > r.t.started) {
+      const b = el("span", "gantt-bar");
+      b.style.left = pos(r.t.started) + "%";
+      b.style.width = pos(r.t.built) - pos(r.t.started) + "%";
+      b.style.background = "color-mix(in srgb, var(--progress) 45%, var(--panel))";
+      track.append(b);
+    }
+    const from = r.t.built || r.t.started;
+    if (from && r.paintTo && r.paintTo > from) {
+      const b = el("span", "gantt-bar" + (r.open ? " open" : ""));
+      b.style.left = pos(from) + "%";
+      b.style.width = pos(r.paintTo) - pos(from) + "%";
+      b.style.background = "color-mix(in srgb, var(--painted) 45%, var(--panel))";
+      b.style.borderColor = "var(--painted)";
+      track.append(b);
+    }
+    if (r.t.built) track.append(mark(r.t.built, "var(--progress)"));
+    if (r.t.painted) track.append(mark(r.t.painted, "var(--painted)"));
+    row.append(el("div", "n", r.k.name), track);
+    const day = (d?: string) => (d ? new Date(toTime(d)).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "");
     row.addEventListener("mousemove", (e) =>
-      tip.show(e, d.k.name, [
-        [stageColor(d.k.stage), d.k.status || "unbuilt"],
-        [null, d.k.started ? `Started ${monthYear(d.k.started)}` : "No start date"],
-        [null, d.k.finished ? `Finished ${monthYear(d.k.finished)}` : "No finish date"],
-        ...(d.k.grade ? [[null, `${d.k.grade}${d.k.series ? ` · ${d.k.series}` : ""}`] as [null, string]] : []),
+      tip.show(e, r.k.name, [
+        [stageColor(r.k.stage), r.k.status || "unbuilt"],
+        ...(r.k.started ? [[null, `Started ${day(r.k.started)}`] as [null, string]] : []),
+        ["var(--progress)", r.k.built ? `Built ${day(r.k.built)}` : "No build date"],
+        ["var(--painted)", r.k.painted ? `Painted ${day(r.k.painted)}` : r.open ? "Painting now" : "Not painted yet"],
+        [null, `${r.k.grade}${r.k.series ? ` · ${r.k.series}` : ""}`],
       ]),
     );
     row.addEventListener("mouseleave", () => tip.hide());

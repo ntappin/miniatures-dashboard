@@ -180,18 +180,23 @@ describe("parseRoughDate", () => {
 });
 
 describe("parseGunpla build dates", () => {
-  it("reads optional started and finished columns", () => {
+  it("reads the date built and date painted columns", () => {
     const kits = parseGunpla([
-      ["40k unit", "scale", "series", "count", "status", "release year", "started", "finished"],
-      ["gusion", "hg", "IBO", "1", "done", "2015", "2023", "Mar 2024"],
-      ["vf-21", "hg", "macross", "1", "built", "2024", "", "2024"],
-      ["epyon", "rg", "Wing", "1", "unbuilt", "2023", "", ""],
+      ["40k unit", "scale", "series", "count", "status", "date built", "date painted", "", "gunplay fandom", "release year"],
+      ["Barbatos", "MGSD", "IBO", "1", "painted", "Jul 15, 2025", "Jul 15, 2025", "", "", "2023"],
+      ["gusion", "hg", "IBO", "1", "painted", "Dec 25 2024", "March 4, 2025", "", "", "2015"],
+      ["Cup Noodle", "1:1", "ramen", "1", "built", "April 5 2025", "", "", "", "2021"],
+      ["rx78 v3", "MG", "UC", "1", "built", "45669", "", "", "", "2013"],
+      ["vf-21", "hg", "macross", "1", "built", "", "", "", "", "2024"],
     ]);
-    expect(kits.map((k) => [k.started, k.finished])).toEqual([
-      ["2023-01-01", "2024-03-31"],
-      [undefined, "2024-12-31"],
+    expect(kits.map((k) => [k.built, k.painted])).toEqual([
+      ["2025-07-15", "2025-07-15"],
+      ["2024-12-25", "2025-03-04"],
+      ["2025-04-05", undefined],
+      ["2025-01-12", undefined],
       [undefined, undefined],
     ]);
+    expect(kits[0].release).toBe("2023");
   });
 });
 

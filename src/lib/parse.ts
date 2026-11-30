@@ -190,7 +190,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /**
- * Reads a rough date as an ISO date: "2024", "Mar 2025", "March 2025",
+ * Reads a rough date as an ISO date: "2024", "Mar 2025", "Jul 15, 2025", "March 2025",
  * "2025-03", "2025-03-14", or a Sheets date serial (what the API returns
  * for date cells). A year or month alone becomes its first day, or its last
  * day when `end` is set, so "2024" to "2024" spans the year.
@@ -206,6 +206,9 @@ export function parseRoughDate(text: string, end = false): string | undefined {
     const mo = MONTHS.indexOf(m[1]) + 1;
     return iso(+m[2], mo, end ? lastDay(+m[2], mo) : 1);
   }
+  if ((m = t.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/)) && MONTHS.includes(m[1])) {
+    return iso(+m[3], MONTHS.indexOf(m[1]) + 1, +m[2]);
+  }
   if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return iso(+m[3], +m[1], +m[2]);
   if (/^\d{5}(\.\d+)?$/.test(t)) {
     const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(t)) * 86400000);
@@ -217,7 +220,7 @@ export function parseRoughDate(text: string, end = false): string | undefined {
 /**
  * Reads kits from the gunpla tab: the header row is the one with "scale"
  * and "status", and every row below with a kit name in the first column counts.
- * Optional "started" and "finished" columns give rough build dates.
+ * Optional "date built" and "date painted" columns (and "started") give its milestones.
  */
 export function parseGunpla(grid: Grid): GunplaKit[] {
   const header = grid.findIndex((r) => r.some((c) => c.trim().toLowerCase() === "scale") && r.some((c) => c.trim().toLowerCase() === "status"));
@@ -229,8 +232,9 @@ export function parseGunpla(grid: Grid): GunplaKit[] {
     count: col(/^count$/),
     status: col(/^status$/),
     release: col(/release/),
-    started: col(/^(started|start|build start|started building)$/),
-    finished: col(/^(finished|finish|built|build finished|completed|done)$/),
+    started: col(/^(started|start|date started|build start|started building)$/),
+    built: col(/^(date built|built date|built on|built|finished|finish|build finished)$/),
+    painted: col(/^(date painted|painted date|painted on|painted|completed|done)$/),
   };
   const kits: GunplaKit[] = [];
   for (const row of grid.slice(header + 1)) {
@@ -248,10 +252,13 @@ export function parseGunpla(grid: Grid): GunplaKit[] {
       release: at.release >= 0 ? cell(row, at.release) : "",
     });
     const kit = kits[kits.length - 1];
-    const started = at.started >= 0 ? parseRoughDate(cell(row, at.started)) : undefined;
-    const finished = at.finished >= 0 ? parseRoughDate(cell(row, at.finished), true) : undefined;
+    const date = (i: number) => (i >= 0 ? parseRoughDate(cell(row, i)) : undefined);
+    const started = date(at.started);
+    const built = date(at.built);
+    const painted = date(at.painted);
     if (started) kit.started = started;
-    if (finished) kit.finished = finished;
+    if (built) kit.built = built;
+    if (painted) kit.painted = painted;
   }
   return kits;
 }
