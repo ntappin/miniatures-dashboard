@@ -184,15 +184,53 @@ export function gunplaGrade(grade: string): string {
   return /^[a-z]+$/i.test(g) ? g.toUpperCase() : g;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/**
+ * Reads a rough date as an ISO date: "2024", "Mar 2025", "March 2025",
+ * "2025-03", "2025-03-14", or a Sheets date serial (what the API returns
+ * for date cells). A year or month alone becomes its first day, or its last
+ * day when `end` is set, so "2024" to "2024" spans the year.
+ */
+export function parseRoughDate(text: string, end = false): string | undefined {
+  const t = text.trim().toLowerCase();
+  if (!t) return undefined;
+  let m: RegExpMatchArray | null;
+  if ((m = t.match(/^(\d{4})$/))) return end ? iso(+m[1], 12, 31) : iso(+m[1], 1, 1);
+  if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return iso(+m[1], +m[2], +m[3]);
+  if ((m = t.match(/^(\d{4})-(\d{1,2})$/))) return iso(+m[1], +m[2], end ? lastDay(+m[1], +m[2]) : 1);
+  if ((m = t.match(/^([a-z]{3})[a-z]*\.?\s+(\d{4})$/)) && MONTHS.includes(m[1])) {
+    const mo = MONTHS.indexOf(m[1]) + 1;
+    return iso(+m[2], mo, end ? lastDay(+m[2], mo) : 1);
+  }
+  if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return iso(+m[3], +m[1], +m[2]);
+  if (/^\d{5}(\.\d+)?$/.test(t)) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(t)) * 86400000);
+    return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  return undefined;
+}
+
 /**
  * Reads kits from the gunpla tab: the header row is the one with "scale"
  * and "status", and every row below with a kit name in the first column counts.
+ * Optional "started" and "finished" columns give rough build dates.
  */
 export function parseGunpla(grid: Grid): GunplaKit[] {
   const header = grid.findIndex((r) => r.some((c) => c.trim().toLowerCase() === "scale") && r.some((c) => c.trim().toLowerCase() === "status"));
   if (header < 0) return [];
   const col = (name: RegExp) => grid[header].findIndex((c) => name.test(c.trim().toLowerCase()));
-  const at = { grade: col(/^scale$/), series: col(/^series$/), count: col(/^count$/), status: col(/^status$/), release: col(/release/) };
+  const at = {
+    grade: col(/^scale$/),
+    series: col(/^series$/),
+    count: col(/^count$/),
+    status: col(/^status$/),
+    release: col(/release/),
+    started: col(/^(started|start|build start|started building)$/),
+    finished: col(/^(finished|finish|built|build finished|completed|done)$/),
+  };
   const kits: GunplaKit[] = [];
   for (const row of grid.slice(header + 1)) {
     const name = cell(row, 0);
@@ -208,6 +246,11 @@ export function parseGunpla(grid: Grid): GunplaKit[] {
       stage: gunplaStage(status),
       release: at.release >= 0 ? cell(row, at.release) : "",
     });
+    const kit = kits[kits.length - 1];
+    const started = at.started >= 0 ? parseRoughDate(cell(row, at.started)) : undefined;
+    const finished = at.finished >= 0 ? parseRoughDate(cell(row, at.finished), true) : undefined;
+    if (started) kit.started = started;
+    if (finished) kit.finished = finished;
   }
   return kits;
 }

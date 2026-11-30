@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseGunpla, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
+import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -156,5 +156,41 @@ describe("parseGunpla", () => {
   });
   it("returns nothing without a header", () => {
     expect(parseGunpla([["a", "b"]])).toEqual([]);
+  });
+});
+
+describe("parseRoughDate", () => {
+  it("reads years, months and full dates", () => {
+    expect(parseRoughDate("2024")).toBe("2024-01-01");
+    expect(parseRoughDate("2024", true)).toBe("2024-12-31");
+    expect(parseRoughDate("Mar 2025")).toBe("2025-03-01");
+    expect(parseRoughDate("march 2025", true)).toBe("2025-03-31");
+    expect(parseRoughDate("2025-02", true)).toBe("2025-02-28");
+    expect(parseRoughDate("2025-03-14")).toBe("2025-03-14");
+    expect(parseRoughDate("3/14/2025")).toBe("2025-03-14");
+  });
+  it("reads Sheets date serials", () => {
+    expect(parseRoughDate("45730")).toBe("2025-03-14");
+  });
+  it("ignores text that isn't a date", () => {
+    expect(parseRoughDate("")).toBeUndefined();
+    expect(parseRoughDate("hold")).toBeUndefined();
+    expect(parseRoughDate("2019/2018")).toBeUndefined();
+  });
+});
+
+describe("parseGunpla build dates", () => {
+  it("reads optional started and finished columns", () => {
+    const kits = parseGunpla([
+      ["40k unit", "scale", "series", "count", "status", "release year", "started", "finished"],
+      ["gusion", "hg", "IBO", "1", "done", "2015", "2023", "Mar 2024"],
+      ["vf-21", "hg", "macross", "1", "built", "2024", "", "2024"],
+      ["epyon", "rg", "Wing", "1", "unbuilt", "2023", "", ""],
+    ]);
+    expect(kits.map((k) => [k.started, k.finished])).toEqual([
+      ["2023-01-01", "2024-03-31"],
+      [undefined, "2024-12-31"],
+      [undefined, undefined],
+    ]);
   });
 });
