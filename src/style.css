@@ -60,9 +60,15 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .fill { display: flex; height: .8rem; border-radius: 3px; overflow: hidden; flex: none; }
 .fill span { height: 100%; }
 .num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .76rem; }
-.pair .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pair .fill { height: .45rem; min-width: 2px; }
-.pair .num { font-size: .7rem; line-height: 1; }
+/* Two-line bars (points over models): the lines touch, with space between rows. */
+.bars:has(> .pair) { gap: 9px; }
+.pair .stack { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.pair .track { height: .75rem; }
+.pair .fill { height: .75rem; min-width: 2px; }
+.pair .track:first-child .fill { border-radius: 3px 3px 3px 0; }
+.pair .track:last-child .fill { border-radius: 0 3px 3px 3px; }
+.pair .num { font-size: .7rem; line-height: .75rem; }
+.bar.pair:hover .fill { outline-offset: 0; }
 .bar:hover .fill { outline: 2px solid var(--muted); outline-offset: 1px; }
 .figs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 8px 0; }
 .figs .l { font-size: .78rem; color: var(--muted); }
