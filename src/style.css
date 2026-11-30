@@ -55,9 +55,19 @@ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-s
 .gbar { display: flex; gap: 2px; height: .45rem; margin-top: 6px; border-radius: 3px; overflow: hidden; }
 .gbar span { height: 100%; }
 .grid > .wide { grid-column: 1 / -1; }
-.g-built { background: color-mix(in srgb, var(--painted) 35%, var(--panel)); }
-.g-painted { background: color-mix(in srgb, var(--painted) 65%, var(--panel)); }
-.gbars-row .fill { height: 1.1rem; gap: 2px; border-radius: 3px; }
+.gbars-row .fill { height: 1.1rem; gap: 2px; border-radius: 0; overflow: visible; }
+.gbars-row .fill span { flex: 1 0 0; border-radius: 2px; min-width: 3px; }
+#gunpla .sub { font-family: var(--display); font-weight: 600; font-size: 1rem; margin: 18px 0 2px; }
+.gantt { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.gantt-row { display: grid; grid-template-columns: minmax(5.5rem, 12rem) minmax(0, 1fr); gap: 8px; align-items: center; font-size: .78rem; }
+.gantt-row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gantt-track { position: relative; height: .9rem; }
+.gantt-axis .gantt-track { height: 1.1rem; border-bottom: 1px solid var(--line); }
+.gantt-year { position: absolute; top: 0; font-size: .7rem; color: var(--muted); padding-left: 3px; border-left: 1px solid var(--line); height: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.gantt-line { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.gantt-bar { position: absolute; top: 0; height: 100%; border-radius: 3px; border: 1px solid transparent; box-sizing: border-box; }
+.gantt-bar.open { background: transparent !important; border-style: dashed; }
+.gantt-row:hover .gantt-bar { outline: 2px solid var(--muted); outline-offset: 1px; }
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }
 .tile .l { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .v { font-family: var(--display); font-weight: 600; font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.15; }

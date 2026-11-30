@@ -59,4 +59,7 @@ export interface GunplaKit {
   status: string;
   stage: GunplaStage;
   release: string;
+  /** When the build started and finished, as ISO dates (rough: a year alone becomes Jan 1 / Dec 31). */
+  started?: string;
+  finished?: string;
 }

@@ -39,7 +39,7 @@ function splitLine(parts: [number, string][], max: number, label: string) {
 
 function drawArmies(armies: Army[], projects: Project[], tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
   const hasBacklog = projects.some((p) => p.year === null);
-  const rows = [...armies].sort((a, b) => b.totalPts - a.totalPts || b.models - a.models);
+  const rows = [...armies].sort((a, b) => b.models - a.models || b.totalPts - a.totalPts);
   const maxPts = Math.max(1, ...rows.map((a) => a.totalPts));
   const maxModels = Math.max(1, ...rows.map((a) => a.models));
   const wrap = $("army-bars");
@@ -77,7 +77,9 @@ function drawArmies(armies: Army[], projects: Project[], tip: ReturnType<typeof 
 }
 
 function drawYearVsBacklog(rows: FactionProgress[], year: number, tip: ReturnType<typeof tooltip>) {
-  const sorted = [...rows].sort((a, b) => b.donePts + b.backlogPts - (a.donePts + a.backlogPts));
+  const sorted = [...rows].sort(
+    (a, b) => b.doneModels + b.backlogModels - (a.doneModels + a.backlogModels) || b.donePts + b.backlogPts - (a.donePts + a.backlogPts),
+  );
   const maxPts = Math.max(1, ...sorted.map((r) => r.donePts + r.backlogPts));
   const maxModels = Math.max(1, ...sorted.map((r) => r.doneModels + r.backlogModels));
   const wrap = $("cmp-bars");
@@ -207,13 +209,15 @@ function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
 // Page ---------------------------------------------------------------------
 const STAGES: { stage: Exclude<GunplaStage, "gone">; label: string; color: string }[] = [
   { stage: "done", label: "Done", color: "var(--painted)" },
-  { stage: "painted", label: "Painted", color: "color-mix(in srgb, var(--painted) 65%, var(--panel))" },
-  { stage: "built", label: "Built", color: "color-mix(in srgb, var(--painted) 35%, var(--panel))" },
+  { stage: "painted", label: "Painted", color: "var(--knight)" },
+  { stage: "built", label: "Built", color: "var(--progress)" },
   { stage: "unbuilt", label: "Unbuilt", color: "var(--unpainted)" },
 ];
+const stageColor = (st: GunplaStage) => STAGES.find((x) => x.stage === st)?.color ?? "var(--unpainted)";
+const kitLabel = (k: GunplaKit) => `${k.name}${k.series ? ` (${k.series})` : ""} — ${k.status || "unbuilt"}`;
 
-/** Gunpla kits per grade, one bar each, split from done (darkest) to unbuilt. */
-function drawGunpla(kits: GunplaKit[], tip: ReturnType<typeof tooltip>) {
+/** Gunpla kits per grade, one block per kit, ordered done → unbuilt. */
+function drawGunpla(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip>) {
   const card = $("gunpla");
   card.hidden = !kits.length;
   if (!kits.length) return;
@@ -224,9 +228,10 @@ function drawGunpla(kits: GunplaKit[], tip: ReturnType<typeof tooltip>) {
   const builtUp = total - count(owned, "unbuilt");
   $("gunpla-note").textContent =
     `${fmt(total)} kits: ${fmt(builtUp)} built or further, ${fmt(count(owned, "unbuilt"))} unbuilt` +
-    (gone ? `, plus ${fmt(gone)} given away (not shown)` : "") + ". Hover a grade for its kits.";
+    (gone ? `, plus ${fmt(gone)} given away (not shown)` : "") + ". One block per kit; hover a grade for its kits.";
+  const order = (k: GunplaKit) => STAGES.findIndex((x) => x.stage === k.stage);
   const grades = [...new Set(owned.map((k) => k.grade))]
-    .map((g) => ({ grade: g, kits: owned.filter((k) => k.grade === g) }))
+    .map((g) => ({ grade: g, kits: owned.filter((k) => k.grade === g).sort((a, b) => order(a) - order(b)) }))
     .map((g) => ({ ...g, n: g.kits.reduce((n, k) => n + k.count, 0) }))
     .sort((a, b) => b.n - a.n || a.grade.localeCompare(b.grade));
   const max = Math.max(1, ...grades.map((g) => g.n));
@@ -237,13 +242,12 @@ function drawGunpla(kits: GunplaKit[], tip: ReturnType<typeof tooltip>) {
     const track = el("div", "track");
     const fill = el("div", "fill");
     fill.style.width = (g.n / max) * 75 + "%";
-    for (const st of STAGES) {
-      const v = count(g.kits, st.stage);
-      if (!v) continue;
-      const seg = el("span");
-      seg.style.background = st.color;
-      seg.style.flex = `${v} 0 0`;
-      fill.append(seg);
+    for (const k of g.kits) {
+      for (let i = 0; i < k.count; i++) {
+        const seg = el("span");
+        seg.style.background = stageColor(k.stage);
+        fill.append(seg);
+      }
     }
     track.append(fill, el("span", "num", `${fmt(g.n)} ${g.n === 1 ? "kit" : "kits"}`));
     bar.append(el("div", "n", g.grade), track);
@@ -253,12 +257,90 @@ function drawGunpla(kits: GunplaKit[], tip: ReturnType<typeof tooltip>) {
         `${g.grade} · ${fmt(g.n)} ${g.n === 1 ? "kit" : "kits"}`,
         STAGES.filter((st) => count(g.kits, st.stage)).map((st) => [st.color, `${st.label}: ${fmt(count(g.kits, st.stage))}`] as [string, string]),
         (t) => {
-          for (const k of g.kits) t.append(el("div", undefined, `${k.name}${k.series ? ` (${k.series})` : ""} — ${k.status || "unbuilt"}`));
+          for (const k of g.kits) t.append(el("div", undefined, kitLabel(k)));
         },
       ),
     );
     bar.addEventListener("mouseleave", () => tip.hide());
     wrap.append(bar);
+  }
+  drawGantt(owned.concat(kits.filter((k) => k.stage === "gone")), asOf, tip);
+}
+
+const DAY = 86400000;
+const toTime = (d: string) => Date.parse(d + "T00:00:00Z");
+const monthYear = (d: string) => new Date(toTime(d)).toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/**
+ * When each built kit was built: one row per kit with a start or finish
+ * date on the gunpla tab, a bar from started to finished, coloured by stage.
+ * A kit with only one date gets a short bar at that date.
+ */
+function drawGantt(kits: GunplaKit[], asOf: Date, tip: ReturnType<typeof tooltip>) {
+  const wrap = $("gunpla-gantt");
+  const note = $("gantt-note");
+  wrap.replaceChildren();
+  const built = kits.filter((k) => k.stage === "built" || k.stage === "painted" || k.stage === "done");
+  const dated = kits
+    .filter((k) => k.started || k.finished)
+    .map((k) => {
+      const start = toTime(k.started ?? k.finished!);
+      let end = k.finished ? toTime(k.finished) + DAY : start + 30 * DAY;
+      if (!k.finished && k.started && k.stage === "unbuilt") end = Math.max(end, asOf.getTime());
+      return { k, start, end: Math.max(end, start + 14 * DAY), open: !k.finished };
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const undated = built.filter((k) => !k.started && !k.finished).length;
+  if (!dated.length) {
+    note.textContent =
+      'Add "started" and "finished" columns to the gunpla tab, with a year (2024) or month (Mar 2025), to see when each kit was built.';
+    return;
+  }
+  note.textContent =
+    "Each built kit from when it was started to when it was finished." +
+    (undated ? ` ${fmt(undated)} built ${undated === 1 ? "kit has" : "kits have"} no dates yet.` : "");
+  const y0 = new Date(Math.min(...dated.map((d) => d.start))).getUTCFullYear();
+  const y1 = Math.max(new Date(Math.max(...dated.map((d) => d.end - DAY))).getUTCFullYear(), y0);
+  const t0 = Date.UTC(y0, 0, 1);
+  const t1 = Date.UTC(y1 + 1, 0, 1);
+  const pos = (t: number) => ((t - t0) / (t1 - t0)) * 100;
+
+  const axis = el("div", "gantt-row gantt-axis");
+  const axisTrack = el("div", "gantt-track");
+  for (let y = y0; y <= y1; y++) {
+    const tick = el("span", "gantt-year", String(y));
+    tick.style.left = pos(Date.UTC(y, 0, 1)) + "%";
+    tick.style.width = pos(Date.UTC(y + 1, 0, 1)) - pos(Date.UTC(y, 0, 1)) + "%";
+    axisTrack.append(tick);
+  }
+  axis.append(el("div", "n"), axisTrack);
+  wrap.append(axis);
+
+  for (const d of dated) {
+    const row = el("div", "gantt-row");
+    const track = el("div", "gantt-track");
+    for (let y = y0 + 1; y <= y1; y++) {
+      const line = el("span", "gantt-line");
+      line.style.left = pos(Date.UTC(y, 0, 1)) + "%";
+      track.append(line);
+    }
+    const bar = el("span", "gantt-bar" + (d.open ? " open" : ""));
+    bar.style.left = pos(d.start) + "%";
+    bar.style.width = Math.max(0.8, pos(d.end) - pos(d.start)) + "%";
+    bar.style.background = stageColor(d.k.stage);
+    bar.style.borderColor = stageColor(d.k.stage);
+    track.append(bar);
+    row.append(el("div", "n", d.k.name), track);
+    row.addEventListener("mousemove", (e) =>
+      tip.show(e, d.k.name, [
+        [stageColor(d.k.stage), d.k.status || "unbuilt"],
+        [null, d.k.started ? `Started ${monthYear(d.k.started)}` : "No start date"],
+        [null, d.k.finished ? `Finished ${monthYear(d.k.finished)}` : "No finish date"],
+        ...(d.k.grade ? [[null, `${d.k.grade}${d.k.series ? ` · ${d.k.series}` : ""}`] as [null, string]] : []),
+      ]),
+    );
+    row.addEventListener("mouseleave", () => tip.hide());
+    wrap.append(row);
   }
 }
 
@@ -366,7 +448,7 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
     army: () => drawArmies(data.armies, data.projects, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
-    gunpla: () => drawGunpla(data.gunpla ?? [], gunplaTip),
+    gunpla: () => drawGunpla(data.gunpla ?? [], asOf, gunplaTip),
   };
   Object.values(draw).forEach((d) => d());
   let resize: number | undefined;
