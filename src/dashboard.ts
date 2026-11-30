@@ -1,5 +1,6 @@
-import type { Army, Collection, TimeLog } from "./lib/types";
+import type { Army, Collection, Project, TimeLog } from "./lib/types";
 import {
+  armyModelSplit,
   biggestPile,
   collectionTotals,
   fillYears,
@@ -36,7 +37,8 @@ function splitLine(parts: [number, string][], max: number, label: string) {
   return row;
 }
 
-function drawArmies(armies: Army[], tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
+function drawArmies(armies: Army[], projects: Project[], tip: ReturnType<typeof tooltip>, onArmy: (a: Army) => void) {
+  const hasBacklog = projects.some((p) => p.year === null);
   const rows = [...armies].sort((a, b) => b.totalPts - a.totalPts || b.models - a.models);
   const maxPts = Math.max(1, ...rows.map((a) => a.totalPts));
   const maxModels = Math.max(1, ...rows.map((a) => a.models));
@@ -49,17 +51,23 @@ function drawArmies(armies: Army[], tip: ReturnType<typeof tooltip>, onArmy: (a:
     bar.setAttribute("aria-label", `Open ${a.army}`);
     bar.addEventListener("click", () => onArmy(a));
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter") onArmy(a); });
+    const m = armyModelSplit(a, armies, projects);
     const stack = el("div", "stack");
     stack.append(
       splitLine([[a.paintedPts, "var(--painted)"], [a.unpaintedPts, "var(--unpainted)"]], maxPts, `${fmt(a.totalPts)} pts`),
-      splitLine([[a.models, "var(--knight)"]], maxModels, `${fmt(a.models)} models`),
+      splitLine(hasBacklog ? [[m.painted, "var(--knight)"], [m.unpainted, "var(--unpainted)"]] : [[a.models, "var(--knight)"]], maxModels, `${fmt(a.models)} models`),
     );
     bar.append(el("div", "n", a.army), stack);
     bar.addEventListener("mousemove", (e) =>
       tip.show(e, `${a.army} · ${a.group}`, [
         ["var(--painted)", `Painted ${fmt(a.paintedPts)} pts`],
         ["var(--unpainted)", `Unpainted ${fmt(a.unpaintedPts)} pts`],
-        ["var(--knight)", `${fmt(a.models)} models`],
+        ...(hasBacklog
+          ? ([
+              ["var(--knight)", `Painted ${fmt(m.painted)} models`],
+              ["var(--unpainted)", `Unpainted ${fmt(m.unpainted)} models`],
+            ] as [string, string][])
+          : ([["var(--knight)", `${fmt(a.models)} models`]] as [string, string][])),
         [null, `${pct(a.totalPts ? a.paintedPts / a.totalPts : 0)} of points painted`],
       ]),
     );
@@ -280,7 +288,7 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   const cmpTip = tooltip($("this-year"));
   const yearsTip = tooltip($("trend"));
   const draw = {
-    army: () => drawArmies(data.armies, armyTip, onArmy),
+    army: () => drawArmies(data.armies, data.projects, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
   };
