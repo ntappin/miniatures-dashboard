@@ -1,3 +1,4 @@
+import { projectsForArmy } from "./armies";
 import type { Army, Project, TimeLog } from "./types";
 
 const sum = <T>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + f(r), 0);
@@ -16,6 +17,20 @@ export function collectionTotals(armies: Army[]) {
     models: sum(armies, (a) => a.models),
     paintedShare: totalPts ? paintedPts / totalPts : 0,
   };
+}
+
+/**
+ * Painted and unpainted model counts for an army. The 11th tab only has a
+ * total model count, so the unpainted count is the models in the army's
+ * backlog rows on the in progress tab (units with no year), capped at the
+ * army's total; the rest count as painted.
+ */
+export function armyModelSplit(army: Army, armies: Army[], projects: Project[]): { painted: number; unpainted: number } {
+  const unpainted = Math.min(
+    army.models,
+    sum(projectsForArmy(army, projects.filter((p) => p.year === null), armies), (p) => p.models),
+  );
+  return { painted: army.models - unpainted, unpainted };
 }
 
 export function biggestPile(armies: Army[]): Army | undefined {
