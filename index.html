@@ -30,16 +30,20 @@
 
       <section class="strip" aria-label="Totals">
         <div class="group"><div class="glabel">Models</div><div class="tiles t3">
-          <div class="tile k-models"><div class="l"><i class="sw"></i>Painted models</div><div class="v" id="t-pmodels">—</div></div>
-          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted models</div><div class="v" id="t-umodels">—</div></div>
-          <div class="tile"><div class="l">Total models</div><div class="v" id="t-models">—</div></div>
+          <div class="tile k-models"><div class="l"><i class="sw"></i>Painted</div><div class="v" id="t-pmodels">—</div></div>
+          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted</div><div class="v" id="t-umodels">—</div></div>
+          <div class="tile"><div class="l">Total</div><div class="v" id="t-models">—</div></div>
         </div><div class="gbar" id="g-models" aria-hidden="true"></div></div>
         <div class="group"><div class="glabel">Points</div><div class="tiles t4">
-          <div class="tile k-painted"><div class="l"><i class="sw"></i>Painted pts</div><div class="v" id="t-painted">—</div></div>
-          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted pts</div><div class="v" id="t-unpainted">—</div></div>
-          <div class="tile"><div class="l">Total points</div><div class="v" id="t-total">—</div></div>
+          <div class="tile k-painted"><div class="l"><i class="sw"></i>Painted</div><div class="v" id="t-painted">—</div></div>
+          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted</div><div class="v" id="t-unpainted">—</div></div>
+          <div class="tile"><div class="l">Total</div><div class="v" id="t-total">—</div></div>
           <div class="tile k-painted"><div class="l">Painted share</div><div class="v" id="t-share">—</div></div>
         </div><div class="gbar" id="g-points" aria-hidden="true"></div></div>
+        <div class="group" id="g-gunpla-group" hidden><div class="glabel">Gunpla</div><div class="tiles t2">
+          <div class="tile k-built"><div class="l"><i class="sw"></i>Built</div><div class="v" id="t-gbuilt">—</div></div>
+          <div class="tile k-painted"><div class="l"><i class="sw"></i>Painted</div><div class="v" id="t-gpainted">—</div></div>
+        </div><div class="gbar" id="g-gunpla" aria-hidden="true"></div></div>
       </section>
 
       <section class="card nextup" id="next-up" hidden>
@@ -94,21 +98,35 @@
             </table>
           </div>
         </section>
-        <section class="card wide" id="gunpla" hidden>
-          <div class="ch">
-            <div><h2>Gunpla</h2><p class="note">Where every kit in the collection is, from unbuilt to painted. Dashed: in progress.</p></div>
-          </div>
-          <div class="gboard" id="gunpla-board"></div>
-          <p class="note gb-gone" id="gunpla-gone" hidden></p>
-          <h3 class="sub">By grade</h3>
-          <p class="note" id="gunpla-note"></p>
-          <div class="legend"><span><i class="sw" style="background: var(--painted)"></i>Painted</span><span><i class="sw" style="background: color-mix(in srgb, var(--painted) 45%, var(--panel))"></i>Painting</span><span><i class="sw" style="background: var(--progress)"></i>Built</span><span><i class="sw" style="background: color-mix(in srgb, var(--progress) 45%, var(--panel))"></i>Building</span><span><i class="sw" style="background: var(--unpainted)"></i>Unbuilt</span></div>
-          <div class="bars" id="gunpla-bars"></div>
-          <h3 class="sub">Build timeline</h3>
-          <p class="note" id="gantt-note"></p>
-          <div class="gantt" id="gunpla-gantt"></div>
-        </section>
+
       </div>
+
+      <section class="gunpla" id="gunpla" aria-labelledby="gunpla-h" hidden>
+        <div class="glabel section" id="gunpla-h">Gunpla</div>
+        <div class="grid">
+          <section class="card wide" id="gunpla-status">
+            <div class="ch">
+              <div><h2>Where each kit is</h2><p class="note">Every kit in the collection, from unbuilt to painted. Dashed: in progress.</p></div>
+            </div>
+            <div class="gboard" id="gunpla-board"></div>
+            <p class="note gb-gone" id="gunpla-gone" hidden></p>
+          </section>
+          <section class="card" id="gunpla-grade">
+            <div class="ch">
+              <div><h2>By grade</h2><p class="note" id="gunpla-note"></p></div>
+            </div>
+            <div class="legend"><span><i class="sw" style="background: var(--painted)"></i>Painted</span><span><i class="sw" style="background: color-mix(in srgb, var(--painted) 45%, var(--panel))"></i>Painting</span><span><i class="sw" style="background: var(--progress)"></i>Built</span><span><i class="sw" style="background: color-mix(in srgb, var(--progress) 45%, var(--panel))"></i>Building</span><span><i class="sw" style="background: var(--unpainted)"></i>Unbuilt</span></div>
+            <div class="bars" id="gunpla-bars"></div>
+          </section>
+          <section class="card" id="gunpla-timeline">
+            <div class="ch">
+              <div><h2>Build timeline</h2><p class="note" id="gantt-note"></p></div>
+            </div>
+            <div class="legend" id="gantt-legend" hidden><span><i class="sw dot" style="background: var(--progress)"></i>Built</span><span><i class="sw dot" style="background: var(--painted)"></i>Painted</span><span><i class="sw" style="background: color-mix(in srgb, var(--painted) 45%, var(--panel))"></i>Painting</span></div>
+            <div class="gantt" id="gunpla-gantt"></div>
+          </section>
+        </div>
+      </section>
       </main>
 
       <main id="view-work" hidden>
