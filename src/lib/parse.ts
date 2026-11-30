@@ -169,10 +169,11 @@ export function parseProjects(grid: Grid, units: ArmyTabUnit[] = []): Project[] 
 
 /** Reads a gunpla status ("built and stickered", "given away"...) as a stage. */
 export function gunplaStage(status: string): GunplaStage {
-  const s = status.toLowerCase();
+  const s = status.toLowerCase().trim();
   if (/given|sold|gone/.test(s)) return "gone";
-  if (/\bdone\b|finished|complete/.test(s)) return "done";
-  if (/paint/.test(s)) return "painted";
+  if (/painting|in paint/.test(s)) return "painting";
+  if (/paint|\bdone\b|finished|complete/.test(s)) return "painted";
+  if (/building|assembling|in progress/.test(s)) return "building";
   if (/unbuilt|unopened|^$/.test(s)) return "unbuilt";
   if (/built|stickered|assembled/.test(s)) return "built";
   return "unbuilt";

@@ -96,9 +96,13 @@
         </section>
         <section class="card wide" id="gunpla" hidden>
           <div class="ch">
-            <div><h2>Gunpla</h2><p class="note" id="gunpla-note">Kits by grade, split by how far along they are. Hover a grade for its kits.</p></div>
+            <div><h2>Gunpla</h2><p class="note">Where every kit in the collection is, from unbuilt to painted. Dashed: in progress.</p></div>
           </div>
-          <div class="legend"><span><i class="sw" style="background: var(--painted)"></i>Done</span><span><i class="sw" style="background: var(--knight)"></i>Painted</span><span><i class="sw" style="background: var(--progress)"></i>Built</span><span><i class="sw" style="background: var(--unpainted)"></i>Unbuilt</span></div>
+          <div class="gboard" id="gunpla-board"></div>
+          <p class="note gb-gone" id="gunpla-gone" hidden></p>
+          <h3 class="sub">By grade</h3>
+          <p class="note" id="gunpla-note"></p>
+          <div class="legend"><span><i class="sw" style="background: var(--painted)"></i>Painted</span><span><i class="sw" style="background: color-mix(in srgb, var(--painted) 45%, var(--panel))"></i>Painting</span><span><i class="sw" style="background: var(--progress)"></i>Built</span><span><i class="sw" style="background: color-mix(in srgb, var(--progress) 45%, var(--panel))"></i>Building</span><span><i class="sw" style="background: var(--unpainted)"></i>Unbuilt</span></div>
           <div class="bars" id="gunpla-bars"></div>
           <h3 class="sub">Build timeline</h3>
           <p class="note" id="gantt-note"></p>

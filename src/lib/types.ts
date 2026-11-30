@@ -46,7 +46,7 @@ export interface Collection {
 }
 
 /** Where a gunpla kit is at, from its status on the gunpla tab. */
-export type GunplaStage = "unbuilt" | "built" | "painted" | "done" | "gone";
+export type GunplaStage = "unbuilt" | "building" | "built" | "painting" | "painted" | "gone";
 
 /** One kit from the gunpla tab. */
 export interface GunplaKit {
