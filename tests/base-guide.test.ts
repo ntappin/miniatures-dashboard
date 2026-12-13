@@ -101,6 +101,8 @@ describe("toSheetRows", () => {
 const realPdf = resolve(__dirname, "fixtures", "real", "base-size-guide.pdf");
 
 describe.skipIf(!existsSync(realPdf))("real Base Size Guide (local only)", async () => {
+  // Vitest still runs this body when the suite is skipped, so don't read a file that isn't there.
+  if (!existsSync(realPdf)) return;
   const guide = parseBaseGuide(await pdfPages(new Uint8Array(readFileSync(realPdf))));
   const find = (faction: string, unit: string) => guide.rows.find((r) => r.faction === faction && r.unit === unit);
 
