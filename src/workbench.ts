@@ -24,6 +24,13 @@ function savePicked(p: Set<string>) {
 }
 const picked = loadPicked();
 
+/** Replaces the picked armies, e.g. from an "Up next" card, so the Workbench opens on just those. */
+export function pickArmies(slugs: string[]) {
+  picked.clear();
+  for (const s of slugs) picked.add(s);
+  savePicked(picked);
+}
+
 export interface ArmyWork {
   army: Army;
   slug: string;

@@ -3,20 +3,23 @@ import { bindTaskForm, renderArmy, taskRow } from "./army";
 import { currentToken, editingAvailable, signOut } from "./auth";
 import { renderDashboard } from "./dashboard";
 import { armySlug } from "./lib/armies";
+import { backlogTime, type BacklogTime } from "./lib/backlog-time";
 import { sortTasks } from "./lib/tasks";
 import type { Army, Collection, TimeLog } from "./lib/types";
 import { Store } from "./store";
+import { renderState } from "./state";
 import { $, el } from "./ui";
 import { renderLog, renderWorkbench, startLog } from "./workbench";
 
 const store = new Store();
 let data: Collection | undefined;
+let backlog: BacklogTime | undefined;
 let current: Army | undefined;
-type View = "dashboard" | "work" | "log" | "army";
+type View = "dashboard" | "work" | "log" | "army" | "state";
 let view: View = "dashboard";
 
 /**
- * Routes: #army/<slug>, and when signed in #work (the workbench) and #log.
+ * Routes: #army/<slug>, #state (backlog by state), and when signed in #work (the workbench) and #log.
  * Signed in, an empty hash opens the workbench; signed out it's the dashboard.
  */
 function route() {
@@ -26,24 +29,28 @@ function route() {
   current = m ? data.armies.find((a) => armySlug(a.army) === m[1]) : undefined;
   const editing = store.canEdit;
   if (current) view = "army";
+  else if (hash === "#state") view = "state";
   else if (editing && hash === "#log") view = "log";
   else if (editing && hash === "#work") view = "work";
   else view = "dashboard";
 
-  for (const v of ["dashboard", "work", "log", "army"] as View[]) $(`view-${v}`).hidden = v !== view;
+  for (const v of ["dashboard", "work", "log", "army", "state"] as View[]) $(`view-${v}`).hidden = v !== view;
   $("nav-work").classList.toggle("on", view === "work" || view === "log");
-  $("nav-dash").classList.toggle("on", view === "dashboard");
+  $("nav-dash").classList.toggle("on", view === "dashboard" || view === "state");
   $("nav-dash").setAttribute("href", "#dashboard");
 
   if (view === "log") startLog();
   draw();
   window.scrollTo(0, 0);
-  document.title = current ? `${current.army} · Miniatures Collection` : view === "dashboard" ? "Miniatures Collection" : "Workbench · Miniatures Collection";
+  document.title = current
+    ? `${current.army} · Miniatures Collection`
+    : view === "dashboard" ? "Miniatures Collection" : view === "state" ? "Backlog by state · Miniatures Collection" : "Workbench · Miniatures Collection";
 }
 
 function draw() {
-  if (!data) return;
-  if (view === "army" && current) renderArmy(current, data, store);
+  if (!data || !backlog) return;
+  if (view === "army" && current) renderArmy(current, data, store, backlog);
+  if (view === "state") renderState(backlog, store);
   if (view === "work") renderWorkbench(data, store);
   if (view === "log") renderLog(data, store, () => (location.hash = "work"));
   renderNextUp();
@@ -117,7 +124,9 @@ async function load() {
       fetch(`${base}data/time-logs.json`).then((r) => (r.ok ? (r.json() as Promise<TimeLog[]>) : [])),
     ]);
     data = collection;
-    renderDashboard(data, logs, openArmy);
+    // Hours estimates for the backlog, worked out once for the dashboard, #state and army pages.
+    backlog = backlogTime(data, logs, new Date(data.generatedAt));
+    renderDashboard(data, logs, openArmy, backlog);
   } catch (err) {
     const box = el("div", "error", `Couldn't load the collection data (${(err as Error).message}). Try reloading the page.`);
     document.querySelector(".grid")?.replaceWith(box);

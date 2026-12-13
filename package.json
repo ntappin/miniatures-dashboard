@@ -9,13 +9,15 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sync": "tsx scripts/sync-sheet.ts",
-    "scrape-mfm": "tsx scripts/scrape-mfm.ts"
+    "scrape-mfm": "tsx scripts/scrape-mfm.ts",
+    "import-bases": "tsx scripts/import-bases.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.21",
     "node-html-parser": "^9.0.7",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
+    "unpdf": "^3.1.0",
     "vite": "^6.3.5",
     "vitest": "^3.1.4"
   }

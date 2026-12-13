@@ -1,3 +1,5 @@
+import { BANDS, hoursText, type BacklogTime } from "./lib/backlog-time";
+import type { StateBand } from "./lib/estimate";
 import type { Army, Collection, GunplaKit, GunplaStage, Project, TimeLog } from "./lib/types";
 import {
   armyModelSplit,
@@ -414,7 +416,145 @@ function groupBar(id: string, parts: [number, string][]) {
   }
 }
 
-export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: Army) => void) {
+/** The CSS colour for each state band (light and dark steps live in style.css). */
+export const bandColor = (band: StateBand) => `var(--band-${BANDS.findIndex((b) => b.band === band)})`;
+
+/** A colour swatch for keys and tooltips; hidden from screen readers since the words carry the meaning. */
+export function swatch(color: string) {
+  const s = el("i", "sw");
+  s.style.background = color;
+  s.setAttribute("aria-hidden", "true");
+  return s;
+}
+
+/** "Backlog time" tiles in the top strip. Hidden when there's no backlog at all. */
+function drawTimeTiles(bt: BacklogTime) {
+  const t = bt.totals;
+  $("g-time-group").hidden = t.units === 0;
+  if (!t.units) return;
+  const hours = (id: string, h: number) => $(id).replaceChildren(document.createTextNode(hoursText(h) + " "), el("small", undefined, "h"));
+  if (t.estimated) {
+    hours("t-left", t.remaining);
+    hours("t-full", t.full);
+    $("t-left-range").textContent = `${hoursText(t.remainingLow)}–${hoursText(t.remainingHigh)} h`;
+    $("t-left-range").setAttribute("aria-label", `Range ${hoursText(t.remainingLow)} to ${hoursText(t.remainingHigh)} hours. Open the backlog by state`);
+    $("t-done").textContent = `${Math.round(t.doneShare * 100)}% done`;
+    $("t-done").setAttribute("aria-label", `${Math.round(t.doneShare * 100)}% done. Open the backlog by state`);
+  } else {
+    $("t-left").textContent = "—";
+    $("t-full").textContent = "—";
+    $("t-left-range").textContent = "no base sizes yet";
+    $("t-done").textContent = "by state";
+  }
+  groupBar("g-time", BANDS.map((b) => [t.remainingByBand[b.band], bandColor(b.band)] as [number, string]));
+}
+
+/**
+ * The "Time" card: hours left per army stacked by state band, the three
+ * averages from the time logs, the logged projects, and the units the sync
+ * couldn't find a base for.
+ */
+function drawTime(data: Collection, logs: TimeLog[], bt: BacklogTime, tip: ReturnType<typeof tooltip>) {
+  // State key: each state links to the backlog by state.
+  $("time-key").replaceChildren(
+    ...BANDS.map((b) => {
+      const a = el("a");
+      a.href = "#state";
+      a.append(swatch(bandColor(b.band)), document.createTextNode(b.label));
+      return a;
+    }),
+  );
+
+  // One bar per army, hours left stacked by band.
+  const wrap = $("time-bars");
+  wrap.replaceChildren();
+  const max = Math.max(1, ...bt.armies.map((a) => a.remaining));
+  if (!bt.armies.length) wrap.append(el("div", "empty", "Nothing in the backlog right now."));
+  for (const a of bt.armies) {
+    const row = el("div", "bar time-row");
+    const name = el("div", "n");
+    if (a.slug) {
+      const link = el("a", undefined, a.name);
+      link.href = `#army/${a.slug}`;
+      name.append(link);
+    } else name.append(el("span", undefined, a.name));
+    const track = el("div", "track");
+    const fill = el("div", "fill");
+    fill.style.width = (a.remaining / max) * 72 + "%";
+    for (const b of BANDS) {
+      const h = a.remainingByBand[b.band];
+      if (!(h > 0)) continue;
+      const s = el("span");
+      s.style.background = bandColor(b.band);
+      s.style.flex = `${h} 0 0`;
+      fill.append(s);
+    }
+    const label = el("span", "num");
+    if (a.estimated) label.append(el("b", undefined, `${hoursText(a.remaining)} h`));
+    if (a.noBase) label.append(document.createTextNode(`${a.estimated ? " · " : ""}${a.noBase} no base yet`));
+    track.append(fill, label);
+    row.append(name, track);
+    row.addEventListener("mousemove", (e) =>
+      tip.show(e, `${a.name} · ${hoursText(a.remaining)} h left of ${hoursText(a.full)} h`, [
+        ...BANDS.filter((b) => a.remainingByBand[b.band] > 0).map(
+          (b) => [bandColor(b.band), `${b.label}: ${hoursText(a.remainingByBand[b.band])} h`] as [string, string],
+        ),
+        [null, `Range ${hoursText(a.remainingLow)}–${hoursText(a.remainingHigh)} h`],
+        ...(a.noBase ? ([[null, `${a.noBase} of ${a.units} units have no base yet, so no hours`]] as [null, string][]) : []),
+      ]),
+    );
+    row.addEventListener("mouseleave", () => tip.hide());
+    wrap.append(row);
+  }
+  const nb = $("time-nobase");
+  nb.hidden = !bt.totals.noBase;
+  nb.textContent = bt.totals.noBase
+    ? `${bt.totals.noBase} of ${bt.totals.units} backlog units have no base yet, so their hours aren't in these bars or the totals. Their models and points still count.`
+    : "";
+
+  // The three averages and the logged projects, as before.
+  minutes($("s-inf"), hoursPerModel(logs.filter((l) => l.kind === "infantry")) * 60, "min/model");
+  minutes($("s-kn"), hoursPerModel(logs.filter((l) => l.kind === "knight")), "h/model");
+  minutes($("s-all"), hoursPerModel(logs) * 60, "min/model");
+  $("tpm-summary").textContent = `Logged projects (${logs.length})`;
+  const body = document.querySelector("#tpm tbody")!;
+  const sorted = [...logs].sort((a, b) => minutesPerModel(a) - minutesPerModel(b));
+  const maxMin = Math.max(1, ...sorted.map(minutesPerModel));
+  body.replaceChildren(
+    ...sorted.map((l) => {
+      const tr = el("tr");
+      tr.title = l.source;
+      const mpm = el("td", undefined, one(minutesPerModel(l)));
+      const bar = el("span", "tbar");
+      bar.style.width = (minutesPerModel(l) / maxMin) * 3 + "rem";
+      bar.style.background = l.kind === "knight" ? "var(--knight)" : "var(--painted)";
+      mpm.append(bar);
+      tr.append(el("td", undefined, l.project), el("td", "hn", l.when), el("td", undefined, fmt(l.models)), el("td", undefined, fmt(l.hours)), mpm);
+      return tr;
+    }),
+  );
+
+  // Units the sync couldn't match to a base: Nathan fixes these on the sheet.
+  const unmatched = data.unmatchedUnits ?? [];
+  const warn = $("unmatched-warn");
+  warn.hidden = !unmatched.length;
+  if (unmatched.length) {
+    const list = el("ul");
+    list.append(...unmatched.map((u) => el("li", undefined, `${u.unit} (${u.faction})`)));
+    const n = unmatched.length;
+    warn.replaceChildren(
+      el("summary", undefined, `${n} ${n === 1 ? "unit needs" : "units need"} a base: rename ${n === 1 ? "it" : "them"} in the toy list or add ${n === 1 ? "it" : "them"} to extra bases`),
+      el(
+        "p",
+        undefined,
+        `These backlog units have no base size, so they're left out of the hours. Rename each one on the in progress tab of the toy list to match its name in GW's Base Size Guide, or add it to the "extra bases" tab of the 40k datasource sheet. The next sync picks it up.`,
+      ),
+      list,
+    );
+  }
+}
+
+export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: Army) => void, bt: BacklogTime) {
   const asOf = new Date(data.generatedAt);
   const year = asOf.getUTCFullYear();
   const dateText = asOf.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
@@ -487,26 +627,8 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
     );
   }
 
-  // Time per model
-  minutes($("s-inf"), hoursPerModel(logs.filter((l) => l.kind === "infantry")) * 60, "min/model");
-  minutes($("s-kn"), hoursPerModel(logs.filter((l) => l.kind === "knight")), "h/model");
-  minutes($("s-all"), hoursPerModel(logs) * 60, "min/model");
-  const body = document.querySelector("#tpm tbody")!;
-  const sorted = [...logs].sort((a, b) => minutesPerModel(a) - minutesPerModel(b));
-  const maxMin = Math.max(1, ...sorted.map(minutesPerModel));
-  body.replaceChildren(
-    ...sorted.map((l) => {
-      const tr = el("tr");
-      tr.title = l.source;
-      const mpm = el("td", undefined, one(minutesPerModel(l)));
-      const bar = el("span", "tbar");
-      bar.style.width = (minutesPerModel(l) / maxMin) * 3 + "rem";
-      bar.style.background = l.kind === "knight" ? "var(--knight)" : "var(--painted)";
-      mpm.append(bar);
-      tr.append(el("td", undefined, l.project), el("td", "hn", l.when), el("td", undefined, fmt(l.models)), el("td", undefined, fmt(l.hours)), mpm);
-      return tr;
-    }),
-  );
+  // Backlog time
+  drawTimeTiles(bt);
 
   // Charts
   const armyTip = tooltip($("by-army"));
@@ -514,11 +636,13 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   const yearsTip = tooltip($("trend"));
   const gunplaTip = tooltip($("gunpla-grade"));
   const timelineTip = tooltip($("gunpla-timeline"));
+  const timeTip = tooltip($("time-card"));
   const draw = {
     army: () => drawArmies(data.armies, data.projects, armyTip, onArmy),
     cmp: () => drawYearVsBacklog(progress, year, cmpTip),
     years: () => drawYears(data, yearsTip),
     gunpla: () => drawGunpla(data.gunpla ?? [], asOf, gunplaTip, timelineTip),
+    time: () => drawTime(data, logs, bt, timeTip),
   };
   Object.values(draw).forEach((d) => d());
   let resize: number | undefined;

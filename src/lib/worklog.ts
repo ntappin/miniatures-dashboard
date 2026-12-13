@@ -96,7 +96,9 @@ export function recentSessions(entries: LogEntry[], limit = 10) {
 /** Open tasks for an army, with tasks for the picked units first, then army-wide ones, then the rest. */
 export function suggestTasks(tasks: Task[], army: string, units: string[]): Task[] {
   const picked = new Set(units.map((u) => u.toLowerCase()));
-  const rank = (t: Task) => (t.unit && picked.has(t.unit.toLowerCase()) ? 0 : !t.unit ? 1 : 2);
+  // A task for several units stores them joined with "; ", so it ranks first for any of them.
+  const taskUnits = (t: Task) => (t.unit ?? "").split(";").map((u) => u.trim().toLowerCase()).filter(Boolean);
+  const rank = (t: Task) => (taskUnits(t).some((u) => picked.has(u)) ? 0 : !t.unit ? 1 : 2);
   return tasks
     .filter((t) => t.army === army && t.status === "todo")
     .sort((a, b) => rank(a) - rank(b) || a.created.localeCompare(b.created));

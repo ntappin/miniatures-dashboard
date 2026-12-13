@@ -73,6 +73,21 @@ export class Sheet {
     return missing;
   }
 
+  /** Adds rows to a tab when it has fewer than `rows`, so a fixed-range write fits. */
+  async ensureRows(tab: string, rows: number): Promise<void> {
+    const meta = await this.call<{ sheets: { properties: { sheetId: number; title: string; gridProperties?: { rowCount?: number } } }[] }>(
+      "?fields=sheets.properties(sheetId,title,gridProperties.rowCount)",
+    );
+    const props = meta.sheets.find((s) => s.properties.title === tab)?.properties;
+    if (!props) throw new Error(`No tab named '${tab}'`);
+    const have = props.gridProperties?.rowCount ?? 0;
+    if (have >= rows) return;
+    await this.call(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({ requests: [{ appendDimension: { sheetId: props.sheetId, dimension: "ROWS", length: rows - have } }] }),
+    });
+  }
+
   async read(range: string): Promise<string[][]> {
     const body = await this.call<{ values?: unknown[][] }>(
       `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`,

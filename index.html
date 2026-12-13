@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Miniatures Collection</title>
-    <meta name="description" content="Painted vs unpainted by army, this year's progress against the backlog, output by year and time per model." />
+    <meta name="description" content="Painted vs unpainted by army, this year's progress against the backlog, output by year and backlog time." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
@@ -44,6 +44,10 @@
           <div class="tile k-built"><div class="l"><i class="sw"></i>Built</div><div class="v" id="t-gbuilt">—</div></div>
           <div class="tile k-painted"><div class="l"><i class="sw"></i>Painted</div><div class="v" id="t-gpainted">—</div></div>
         </div><div class="gbar" id="g-gunpla" aria-hidden="true"></div></div>
+        <div class="group" id="g-time-group" hidden><div class="glabel">Backlog time</div><div class="tiles t2">
+          <div class="tile k-left"><div class="l">Left</div><div class="v" id="t-left">—</div><a class="tile-link" href="#state" id="t-left-range">by state</a></div>
+          <div class="tile"><div class="l">Full estimate</div><div class="v" id="t-full">—</div><a class="tile-link" href="#state" id="t-done">by state</a></div>
+        </div><div class="gbar" id="g-time" aria-hidden="true"></div></div>
       </section>
 
       <section class="card nextup" id="next-up" hidden>
@@ -83,20 +87,28 @@
           <p class="cap warn" id="years-warn" hidden></p>
         </section>
 
-        <section class="card" id="time-per-model">
-          <h2>Time per model</h2>
-          <p class="note">From the hours logged on big painting projects.</p>
-          <div class="figs">
-            <div><div class="l">Average Infantry</div><div class="v" id="s-inf">—</div></div>
-            <div><div class="l">Average Knights &amp; armigers</div><div class="v" id="s-kn">—</div></div>
+        <section class="card" id="time-card">
+          <div class="ch">
+            <div><h2>Time</h2><p class="note" id="time-note">Hours left in the backlog by army, split by where each unit is now. Estimates come from each unit's base size, matched against the logged projects below. Click a state or an army for details.</p></div>
+          </div>
+          <div class="legend state-key" id="time-key"></div>
+          <div class="bars" id="time-bars"></div>
+          <p class="cap" id="time-nobase" hidden></p>
+          <div class="figs time-avgs">
+            <div><div class="l">Average infantry</div><div class="v" id="s-inf">—</div></div>
+            <div><div class="l">Average knights &amp; armigers</div><div class="v" id="s-kn">—</div></div>
             <div><div class="l">Overall average</div><div class="v" id="s-all">—</div></div>
           </div>
-          <div class="tw">
-            <table id="tpm">
-              <thead><tr><th>Project</th><th class="hn">When</th><th>Models</th><th>Hours</th><th>Min/model</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
+          <details class="logged">
+            <summary id="tpm-summary">Logged projects</summary>
+            <div class="tw">
+              <table id="tpm">
+                <thead><tr><th>Project</th><th class="hn">When</th><th>Models</th><th>Hours</th><th>Min/model</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+          <details class="notice" id="unmatched-warn" hidden></details>
         </section>
 
       </div>
@@ -127,6 +139,26 @@
           </section>
         </div>
       </section>
+      </main>
+
+      <main id="view-state" hidden>
+        <nav class="crumbs"><a href="#dashboard">← Dashboard</a></nav>
+        <section class="card">
+          <h2>Backlog by state</h2>
+          <p class="note" id="state-note">Where the whole backlog stands now, across every army.</p>
+          <div class="tw state-tw">
+            <table class="state-table" id="state-table">
+              <thead><tr><th>State</th><th class="share-h">Share of models</th><th>Units</th><th>Models</th><th>Hours left</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Up next, by task</h2>
+          <p class="note" id="next-note">Each unit sits under the next step its state leads to, biggest jobs first.</p>
+          <div class="next-cards" id="next-cards"></div>
+          <p class="empty" id="next-cards-empty" hidden>Nothing in the backlog right now.</p>
+        </section>
       </main>
 
       <main id="view-work" hidden>
@@ -171,13 +203,14 @@
           <h2 class="army-name" id="army-name"></h2>
           <span class="note" id="army-sub"></span>
         </div>
-        <section class="tiles t6" aria-label="Army totals">
+        <section class="tiles t7" aria-label="Army totals">
           <div class="tile"><div class="l">Models</div><div class="v" id="a-models">—</div></div>
           <div class="tile"><div class="l">Total points</div><div class="v" id="a-total">—</div></div>
           <div class="tile"><div class="l">Painted pts</div><div class="v" id="a-painted">—</div></div>
           <div class="tile"><div class="l">Unpainted pts</div><div class="v" id="a-unpainted">—</div></div>
           <div class="tile"><div class="l">Painted share</div><div class="v" id="a-share">—</div></div>
           <div class="tile"><div class="l">In progress</div><div class="v small" id="a-backlog">—</div></div>
+          <div class="tile k-left"><div class="l">Time left</div><div class="v" id="a-left">—</div></div>
         </section>
         <div class="grid">
           <section class="card" id="army-tasks-card">
@@ -189,18 +222,21 @@
               <select id="task-unit"></select>
               <button type="submit" class="btn primary">Add task</button>
             </form>
+            <div class="task-draft" id="task-draft" hidden></div>
             <ul class="tasks" id="army-tasks"></ul>
             <p class="empty" id="army-tasks-empty">No tasks for this army right now.</p>
           </section>
           <section class="card" id="army-units-card">
             <h2>Units</h2>
-            <p class="note">From the in progress tab.<span class="edit-only"> Click a unit to add a task for it.</span></p>
+            <p class="note">From the in progress tab. <b>Left</b> and <b>Full</b> are estimated hours; <b>Target</b> is your own from column H.<span class="edit-only"> Click in-progress unit names to build a task.</span></p>
+            <div class="size-panel" id="size-panel" tabindex="-1" hidden></div>
             <div class="tw" id="army-units-wrap">
               <table id="army-units">
-                <thead><tr><th>Unit</th><th>State</th><th>Pts</th><th>Models</th><th>When</th></tr></thead>
+                <thead><tr><th>Unit</th><th>State</th><th>Pts</th><th>Models</th><th>Left</th><th>Full</th><th>Target</th><th class="tl">Size match</th><th>When</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
+            <p class="cap" id="army-nobase" hidden></p>
             <p class="empty" id="army-units-empty" hidden>No units for this army on the in progress tab yet.</p>
           </section>
         </div>

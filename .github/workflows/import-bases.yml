@@ -1,0 +1,42 @@
+name: Import base sizes
+
+# Reads GW's Base Size Guide (in the Chapter Approved Tournament Companion PDF) once a month and
+# writes it to the `bases` tab of the private "40k datasource" sheet. Nothing is committed to this repo.
+# GW changes the PDF's link when they update it: set the BASE_GUIDE_URL repo variable to the new link.
+
+on:
+  schedule:
+    - cron: "41 9 3 * *" # 3rd of each month, 04:41 Toronto time (05:41 in summer)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Write even if some lines couldn't be read or the row count dropped
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-bases
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/base-guide.test.ts
+      - name: Import the Base Size Guide into the 40k datasource sheet
+        run: npm run import-bases
+        env:
+          MFM_SHEET_ID: ${{ vars.MFM_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          BASE_GUIDE_URL: ${{ vars.BASE_GUIDE_URL || 'https://assets.warhammer-community.com/eng_09-07_warhammer40000_core_rules_chapter_approved_tournament_companion-ykbgtwjmay-skhjduhbvi.pdf' }}
+          FORCE: ${{ inputs.force }}

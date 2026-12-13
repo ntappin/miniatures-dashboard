@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findArmyTabUnit, parseArmies, parseArmyTab, parseCsv, gunplaStage, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed } from "../src/lib/parse";
+import { findArmyTabUnit, isKnownState, parseArmies, parseArmyTab, parseCsv, gunplaStage, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed, targetHours } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -205,5 +205,62 @@ describe("gunplaStage", () => {
     expect(["unbuilt", "building", "built", "built and stickered", "painting", "painted", "done", "given away", ""].map(gunplaStage)).toEqual([
       "unbuilt", "building", "built", "built", "painting", "painted", "painted", "gone", "unbuilt",
     ]);
+  });
+});
+
+describe("backlog targets and states", () => {
+  const units = parseArmyTab("Indomitus kill team", [
+    ["model", "model count"],
+    ["Aggressors", "3"],
+    ["Eradicators", "3"],
+  ]);
+  const grid = [
+    ["year completed", "faction", "unit", "current state", "pts in the works", "model count", "next step", "time estimate", "minutes/model"],
+    ["", "craftworld", "wraithguard", "primed", "170", "5", "", "6", "72"],
+    ["", "imperial agents", "Grey knight characters", "Built", "300", "4", "", "78.0", ""],
+    ["", "drukhari", "wracks", "", "50", "5", "", "0", ""],
+    ["", "drukhari", "venoms", "base coated", "130", "2", "", "soon", ""],
+    ["", "Indomitus kill team", "intercessor sergeant", "Aggressors", "", "1", "", "", ""],
+    ["", "Indomitus kill team", "lieutenant", "heavy intercessors", "", "1", "", "", ""],
+    ["2025", "craftworld", "windriders", "done", "480", "18", "done", "1h", "20"],
+  ];
+  const { projects, warnings } = parseProjectsDetailed(grid, units);
+  const find = (u: string) => projects.find((p) => p.unit === u);
+
+  it("reads column H as hours when it's a sensible number", () => {
+    expect(find("wraithguard")?.targetHours).toBe(6);
+  });
+
+  it("warns about a target that doesn't look like hours, and leaves it off", () => {
+    expect(find("Grey knight characters")?.targetHours).toBeUndefined();
+    expect(warnings).toContain('Grey knight characters: target "78.0" in column H doesn\'t look like hours');
+    expect(warnings).toContain('wracks: target "0" in column H doesn\'t look like hours');
+    expect(warnings).toContain('venoms: target "soon" in column H doesn\'t look like hours');
+  });
+
+  it("only reads targets on backlog rows", () => {
+    expect(find("windriders")?.targetHours).toBeUndefined();
+    expect(warnings.some((w) => w.startsWith("windriders"))).toBe(false);
+  });
+
+  it("accepts known states in any case, and a blank state", () => {
+    expect(warnings.some((w) => /wraithguard: state|Grey knight characters: state|wracks: state|venoms: state/.test(w))).toBe(false);
+  });
+
+  it("warns when the state column holds a unit name", () => {
+    expect(warnings).toContain('intercessor sergeant: state "Aggressors" looks like a unit name, not a state');
+    expect(warnings).toContain('lieutenant: state "heavy intercessors" isn\'t one the time estimate knows (is it a unit name?)');
+    expect(find("lieutenant")?.state).toBe("heavy intercessors");
+  });
+});
+
+describe("targetHours and isKnownState", () => {
+  it("keeps numbers above 0 and up to 40", () => {
+    expect([targetHours("2.5"), targetHours("40"), targetHours("40.5"), targetHours("0"), targetHours(""), targetHours("-1")]).toEqual([
+      2.5, 40, undefined, undefined, undefined, undefined,
+    ]);
+  });
+  it("knows the states the estimate uses", () => {
+    expect(["", "Primed", "paint  armour", "playable", "done", "pastel/blue"].map(isKnownState)).toEqual([true, true, true, true, false, false]);
   });
 });
