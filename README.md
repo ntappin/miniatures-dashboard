@@ -48,6 +48,17 @@ One-time setup:
 
 Locally: `MFM_SHEET_ID=… GOOGLE_SERVICE_ACCOUNT_JSON="$(cat key.json)" npm run scrape-mfm`.
 
+## Base sizes: importing GW's Base Size Guide
+
+Base sizes come from GW's Base Size Guide, part of the Chapter Approved Tournament Companion PDF. The **Import base sizes** workflow runs once a month, or by hand from the **Actions** tab. It downloads the PDF, reads one row per unit, and writes them to the `bases` tab of the 40k datasource sheet.
+
+- GW changes the PDF's link when they update it. Set the `BASE_GUIDE_URL` repo variable to the new link. Without it, the workflow uses the July 2025 link.
+- It also makes an empty `extra bases` tab if there isn't one. Type units the guide lacks there. The import never changes that tab.
+- It refuses to write if any line can't be read, fewer than 600 units are read, or the count drops below 80% of what's in the tab. Tick **force** to write anyway.
+- The guide is GW's content. Don't commit it or its rows to this repo. To test the parser, save the PDF as `tests/fixtures/real/base-size-guide.pdf` (git-ignored).
+
+Locally: `npm run import-bases -- path/to/guide.pdf` prints a summary. Add `MFM_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` to write to the sheet.
+
 ## Editing: tasks and sign-in
 
 Anyone can view the site. Only I can change it: **Sign in to edit** signs in with Google, and the app then reads and writes a `tasks` tab in the toy list sheet using my own Google access. Google allows writes only from accounts with edit access to the sheet, so other visitors who sign in can't save anything.
