@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  closenessWeight,
   doneShare,
   estimateUnit,
   footprint,
   nextStep,
   parseBaseLabel,
+  recencyWeight,
+  sampleWeight,
   samplesFromTimeLogs,
   stateBand,
   sumEstimates,
@@ -158,6 +161,8 @@ describe("estimateUnit", () => {
     expect(e.minutesPerModel).toBe(20);
     expect(e.fullHours).toBeCloseTo((20 * 10) / 60);
     expect(e.remainingHours).toBeCloseTo(e.fullHours * 0.8);
+    expect(e.remainingLow).toBeCloseTo(e.lowHours * 0.8);
+    expect(e.remainingHigh).toBeCloseTo(e.highHours * 0.8);
     expect(e.doneShare).toBe(0.2);
     expect(e.lowHours).toBeLessThan(e.fullHours);
     expect(e.highHours).toBeGreaterThan(e.fullHours);
@@ -176,11 +181,18 @@ describe("estimateUnit", () => {
 
   it("lets newer samples pull the median their way", () => {
     const same = [sample(10, { year: 2026 }), sample(20, { year: 2026 }), sample(30, { year: 2026 })];
-    const oldHigh = [sample(10, { year: 2026 }), sample(20, { year: 2026 }), sample(30, { year: 2016 })];
+    const oldHigh = [sample(10, { year: 2026 }), sample(20, { year: 2016 }), sample(30, { year: 2016 })];
     const evenMedian = estimateUnit(unit(), same, NOW)!.minutesPerModel;
     const weightedMedian = estimateUnit(unit(), oldHigh, NOW)!.minutesPerModel;
     expect(evenMedian).toBe(20);
-    expect(weightedMedian).toBeLessThan(evenMedian);
+    expect(weightedMedian).toBe(10);
+  });
+
+  it("lets samples closer in size pull the median their way", () => {
+    const near = footprint(round(40)); // about 1.56× a 32mm base, so within the match ratio
+    const e = estimateUnit(unit(), [sample(10), sample(12), sample(30, { footprint: near }), sample(40, { footprint: near })], NOW)!;
+    // With equal weights the median would be (12 + 30) / 2 = 21. The two 32mm samples count about double, so 12 wins.
+    expect(e.minutesPerModel).toBe(12);
   });
 
   it("counts an unknown year as 3 years old", () => {
@@ -232,6 +244,14 @@ describe("estimateUnit", () => {
     expect(estimateUnit(unit(), [], NOW)).toBeNull();
   });
 
+  it("puts a Questoris-size knight near the logged 480 min per model", () => {
+    const questoris: UnitBase = { kind: "oval", label: "170x109mm Oval Base", widthMm: 170, depthMm: 109, from: "guide" };
+    const e = estimateUnit(unit({ models: 1, base: questoris }), samplesFromTimeLogs(REAL_LOGS), NOW)!;
+    expect(e.minutesPerModel).toBeGreaterThan(400);
+    expect(e.minutesPerModel).toBeLessThanOrEqual(480);
+    expect(e.confidence).toBe("low"); // only one sample within 1.6×
+  });
+
   it("matches 32mm infantry to the real infantry logs, not knights or Night Goblins", () => {
     const e = estimateUnit(unit({ state: "primed" }), samplesFromTimeLogs(REAL_LOGS), NOW)!;
     expect(e.confidence).toBe("ok");
@@ -241,10 +261,30 @@ describe("estimateUnit", () => {
   });
 });
 
+describe("weights", () => {
+  it("halves recency every 2 years and treats no year as 3 years old", () => {
+    expect(recencyWeight(2026, 2026)).toBe(1);
+    expect(recencyWeight(2024, 2026)).toBe(0.5);
+    expect(recencyWeight(null, 2026)).toBeCloseTo(0.5 ** 1.5);
+  });
+
+  it("halves closeness at every 1.6× step, bigger or smaller", () => {
+    expect(closenessWeight(1000, 1000)).toBe(1);
+    expect(closenessWeight(1000, 1600)).toBeCloseTo(0.5);
+    expect(closenessWeight(1600, 1000)).toBeCloseTo(0.5);
+    expect(closenessWeight(1000, 2560)).toBeCloseTo(0.25);
+  });
+
+  it("multiplies recency and closeness", () => {
+    expect(sampleWeight(sample(10, { year: 2024, footprint: 1600 }), 1000, 2026)).toBeCloseTo(0.25);
+  });
+});
+
 describe("sumEstimates", () => {
   it("adds each figure up", () => {
-    const e = (full: number, low: number, high: number, remaining: number) => ({ fullHours: full, lowHours: low, highHours: high, remainingHours: remaining }) as Estimate;
-    expect(sumEstimates([e(10, 7, 14, 5), e(2, 1, 3, 2)])).toEqual({ full: 12, low: 8, high: 17, remaining: 7 });
-    expect(sumEstimates([])).toEqual({ full: 0, low: 0, high: 0, remaining: 0 });
+    const e = (full: number, low: number, high: number, remaining: number, remainingLow: number, remainingHigh: number) =>
+      ({ fullHours: full, lowHours: low, highHours: high, remainingHours: remaining, remainingLow, remainingHigh }) as Estimate;
+    expect(sumEstimates([e(10, 7, 14, 5, 3, 7), e(2, 1, 3, 2, 1, 3)])).toEqual({ full: 12, low: 8, high: 17, remaining: 7, remainingLow: 4, remainingHigh: 10 });
+    expect(sumEstimates([])).toEqual({ full: 0, low: 0, high: 0, remaining: 0, remainingLow: 0, remainingHigh: 0 });
   });
 });

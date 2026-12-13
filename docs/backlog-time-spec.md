@@ -124,6 +124,8 @@ export interface Estimate {
   lowHours: number;
   highHours: number;
   remainingHours: number;   // fullHours × (1 − doneShare(state))
+  remainingLow: number;     // lowHours × (1 − doneShare(state))
+  remainingHigh: number;    // highHours × (1 − doneShare(state))
   doneShare: number;
   minutesPerModel: number;
   sizeLabel: string;        // the unit's base label
@@ -133,15 +135,15 @@ export interface Estimate {
 }
 
 export function estimateUnit(p: Project, samples: TimeSample[], now?: Date): Estimate | null;
-export function sumEstimates(es: Estimate[]): { full: number; low: number; high: number; remaining: number };
+export function sumEstimates(es: Estimate[]): { full: number; low: number; high: number; remaining: number; remainingLow: number; remainingHigh: number };
 ```
 
 Rules for `estimateUnit`:
 1. No `base` → null (the UI shows "no base yet").
 2. Candidates: samples without `averagesOnly`. Closeness = |ln(unitFootprint / sampleFootprint)|.
 3. Take every sample within a footprint ratio of 1.6; if fewer than 3, add the next closest up to 3.
-4. Weight each by recency: `0.5 ** ((thisYear − year) / 2)`; unknown year counts as 3 years old.
-5. Minutes per model = weighted median. Low/high = weighted 25th/75th percentile; with fewer than 3 samples use ×0.7 and ×1.4.
+4. Weight each by recency × size closeness. Recency: `0.5 ** ((thisYear − year) / 2)`; unknown year counts as 3 years old. Closeness: `0.5 ** (|ln(unitFootprint / sampleFootprint)| / ln(1.6))`, so a sample 1.6× away counts half and far-off padding barely counts (`sampleWeight` in the code).
+5. Minutes per model = weighted median. Low/high = weighted 25th/75th percentile, using the same combined weights; with fewer than 3 samples use ×0.7 and ×1.4. Percentile = the first value (sorted) whose running weight passes that share of the total; landing exactly on it averages with the next value.
 6. Confidence is `low` when fewer than 3 samples matched within 1.6×, or the closest is more than 2× away.
 7. No candidates at all → overall average of every sample (including averagesOnly), confidence `low`.
 

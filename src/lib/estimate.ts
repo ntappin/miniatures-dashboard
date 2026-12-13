@@ -190,6 +190,8 @@ export interface Estimate {
   lowHours: number;
   highHours: number;
   remainingHours: number;   // fullHours × (1 − doneShare(state))
+  remainingLow: number;     // lowHours × (1 − doneShare(state))
+  remainingHigh: number;    // highHours × (1 − doneShare(state))
   doneShare: number;
   minutesPerModel: number;
   sizeLabel: string;        // the unit's base label
@@ -214,27 +216,35 @@ export function recencyWeight(year: number | null, thisYear: number): number {
 }
 
 /**
- * Weighted percentile (q from 0 to 1). Each value sits at the middle of its
- * weight, and the answer is read off the line between them. With equal
- * weights the 0.5 point is the ordinary median.
+ * How much a sample counts for its size: 1 at the same size, half at 1.6×
+ * bigger or smaller, a quarter at 1.6² (about 2.6×), and so on.
+ */
+export function closenessWeight(unitFootprint: number, sampleFootprint: number): number {
+  return 0.5 ** (Math.abs(Math.log(unitFootprint / sampleFootprint)) / Math.log(MATCH_RATIO));
+}
+
+/** How much a sample counts towards a unit's estimate: recency × size closeness. */
+export function sampleWeight(sample: TimeSample, unitFootprint: number, thisYear: number): number {
+  return recencyWeight(sample.year, thisYear) * closenessWeight(unitFootprint, sample.footprint);
+}
+
+/**
+ * Weighted percentile (q from 0 to 1). Sorts the values, adds up their weights
+ * in order, and returns the first value whose running total passes q of the
+ * whole. If the running total lands exactly on q, it takes the midpoint with
+ * the next value, so two equal-weight values give their average as the median.
  */
 export function weightedQuantile(items: { value: number; weight: number }[], q: number): number {
   const rows = items.filter((r) => r.weight > 0).sort((a, b) => a.value - b.value);
   if (!rows.length) return NaN;
   const total = rows.reduce((s, r) => s + r.weight, 0);
+  const target = q * total;
+  const eps = total * 1e-9;
   let run = 0;
-  const pos = rows.map((r) => {
-    const mid = (run + r.weight / 2) / total;
-    run += r.weight;
-    return mid;
-  });
-  if (q <= pos[0]) return rows[0].value;
-  if (q >= pos[pos.length - 1]) return rows[rows.length - 1].value;
-  for (let i = 1; i < rows.length; i++) {
-    if (q <= pos[i]) {
-      const t = (q - pos[i - 1]) / (pos[i] - pos[i - 1]);
-      return rows[i - 1].value + t * (rows[i].value - rows[i - 1].value);
-    }
+  for (let i = 0; i < rows.length; i++) {
+    run += rows[i].weight;
+    if (Math.abs(run - target) <= eps && i + 1 < rows.length) return (rows[i].value + rows[i + 1].value) / 2;
+    if (run > target) return rows[i].value;
   }
   return rows[rows.length - 1].value;
 }
@@ -247,7 +257,8 @@ export function weightedQuantile(items: { value: number; weight: number }[], q: 
  * - Matches are samples within 1.6× the unit's footprint, topped up with the
  *   next closest until there are 3. Night Goblins-style `averagesOnly`
  *   samples are never matched.
- * - Newer samples count more: weight halves every 2 years.
+ * - Each match is weighted by recency × size closeness: the weight halves
+ *   every 2 years and every 1.6× step in size, so far-off top-ups barely count.
  * - Minutes per model is the weighted median; low and high are the weighted
  *   25th and 75th percentiles, or ×0.7 and ×1.4 with fewer than 3 samples.
  * - Confidence is low with fewer than 3 samples within 1.6×, or when the
@@ -265,11 +276,15 @@ export function estimateUnit(p: Project, samples: TimeSample[], now: Date = new 
 
   const finish = (minutesPerModel: number, low: number, high: number, matches: TimeSample[], confidence: Estimate["confidence"]): Estimate => {
     const fullHours = (minutesPerModel * p.models) / 60;
+    const lowHours = (low * p.models) / 60;
+    const highHours = (high * p.models) / 60;
     return {
       fullHours,
-      lowHours: (low * p.models) / 60,
-      highHours: (high * p.models) / 60,
+      lowHours,
+      highHours,
       remainingHours: fullHours * (1 - share),
+      remainingLow: lowHours * (1 - share),
+      remainingHigh: highHours * (1 - share),
       doneShare: share,
       minutesPerModel,
       sizeLabel: p.base!.label,
@@ -294,7 +309,7 @@ export function estimateUnit(p: Project, samples: TimeSample[], now: Date = new 
 
   const within = candidates.filter((c) => c.closeness <= Math.log(MATCH_RATIO));
   const chosen = within.length >= MIN_MATCHES ? within : candidates.slice(0, Math.min(MIN_MATCHES, candidates.length));
-  const weighted = chosen.map((c) => ({ value: c.s.minutesPerModel, weight: recencyWeight(c.s.year, thisYear) }));
+  const weighted = chosen.map((c) => ({ value: c.s.minutesPerModel, weight: sampleWeight(c.s, unitFp, thisYear) }));
 
   const median = weightedQuantile(weighted, 0.5);
   const [low, high] =
@@ -304,9 +319,23 @@ export function estimateUnit(p: Project, samples: TimeSample[], now: Date = new 
 }
 
 /** Adds up a list of estimates, in hours. */
-export function sumEstimates(es: Estimate[]): { full: number; low: number; high: number; remaining: number } {
+export function sumEstimates(es: Estimate[]): {
+  full: number;
+  low: number;
+  high: number;
+  remaining: number;
+  remainingLow: number;
+  remainingHigh: number;
+} {
   return es.reduce(
-    (t, e) => ({ full: t.full + e.fullHours, low: t.low + e.lowHours, high: t.high + e.highHours, remaining: t.remaining + e.remainingHours }),
-    { full: 0, low: 0, high: 0, remaining: 0 },
+    (t, e) => ({
+      full: t.full + e.fullHours,
+      low: t.low + e.lowHours,
+      high: t.high + e.highHours,
+      remaining: t.remaining + e.remainingHours,
+      remainingLow: t.remainingLow + e.remainingLow,
+      remainingHigh: t.remainingHigh + e.remainingHigh,
+    }),
+    { full: 0, low: 0, high: 0, remaining: 0, remainingLow: 0, remainingHigh: 0 },
   );
 }
