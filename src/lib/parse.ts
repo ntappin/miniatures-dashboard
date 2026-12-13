@@ -67,7 +67,7 @@ export function parseArmyTab(tab: string, grid: Grid): ArmyTabUnit[] {
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
 
 /** Edit distance, for spellings that differ by a letter ("vindicaire" vs "vindicare"). */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     let prev = d[0];
@@ -108,6 +108,35 @@ export interface ParsedProjects {
 
 const isNumber = (v: string) => v !== "" && Number.isFinite(Number(v.replace(/,/g, "")));
 
+/** The most hours a single unit's target can sensibly be; bigger numbers are probably minutes or points. */
+export const MAX_TARGET_HOURS = 40;
+
+/**
+ * Reads column H (Nathan's time target, in hours). Returns the hours when the
+ * cell is a number above 0 and up to 40, otherwise undefined.
+ */
+export function targetHours(text: string): number | undefined {
+  if (!isNumber(text)) return undefined;
+  const n = num(text);
+  return n > 0 && n <= MAX_TARGET_HOURS ? n : undefined;
+}
+
+/**
+ * The states the backlog time estimate understands, as written in the
+ * current state column (blank means not started). Any other state on a
+ * backlog row gets a warning so it can be fixed on the sheet.
+ */
+export const KNOWN_STATES = [
+  "unbuilt", "printed", "built", "primed", "airbrush", "airbrushed",
+  "paint armour", "base coated", "inked", "painted", "playable",
+];
+
+/** True when a state is blank or one of KNOWN_STATES, ignoring case and extra spaces. */
+export const isKnownState = (state: string): boolean => {
+  const s = state.trim().toLowerCase().replace(/\s+/g, " ");
+  return s === "" || KNOWN_STATES.includes(s);
+};
+
 /**
  * Reads unit rows from the "in progress" tab, below the "year completed" header.
  * A row counts when it names a unit; a blank year means the unit is in the backlog.
@@ -116,6 +145,10 @@ const isNumber = (v: string) => v !== "" && Number.isFinite(Number(v.replace(/,/
  * missing its faction or model count, the army tabs (`units`) fill the gap:
  * the faction becomes the tab the unit is listed on, and the model count is
  * taken from there. Rows whose year isn't a year are left out with a warning.
+ *
+ * For backlog rows it also reads Nathan's time target from column H, and
+ * warns about a target that isn't sensible hours or a state the time
+ * estimate doesn't know (often a unit name typed in the state column).
  */
 export function parseProjectsDetailed(grid: Grid, units: ArmyTabUnit[] = []): ParsedProjects {
   const header = grid.findIndex((r) => cell(r, 0).toLowerCase() === "year completed");
@@ -150,14 +183,25 @@ export function parseProjectsDetailed(grid: Grid, units: ArmyTabUnit[] = []): Pa
       if (yearText) warnings.push(`${unit}: no faction and not found on an army tab, so it's left out`);
       continue;
     }
-    projects.push({
-      year: yearText ? Number(yearText) : null,
-      faction,
-      unit,
-      state: cell(row, 3),
-      pts: num(cell(row, 4)),
-      models,
-    });
+    const year = yearText ? Number(yearText) : null;
+    const state = cell(row, 3);
+    const project: Project = { year, faction, unit, state, pts: num(cell(row, 4)), models };
+    if (year === null) {
+      // Targets and states only matter for the backlog: done rows keep older notes in these columns.
+      const targetText = cell(row, 7);
+      const target = targetHours(targetText);
+      if (target !== undefined) project.targetHours = target;
+      else if (targetText) warnings.push(`${unit}: target "${targetText}" in column H doesn't look like hours`);
+      if (!isKnownState(state)) {
+        // A state that's listed on an army tab is a unit name in the wrong column.
+        warnings.push(
+          findArmyTabUnit(state, units)
+            ? `${unit}: state "${state}" looks like a unit name, not a state`
+            : `${unit}: state "${state}" isn't one the time estimate knows (is it a unit name?)`,
+        );
+      }
+    }
+    projects.push(project);
   }
   return { projects, warnings };
 }
