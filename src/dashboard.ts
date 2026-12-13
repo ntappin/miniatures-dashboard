@@ -435,45 +435,34 @@ export function swatch(color: string) {
 function drawFactionGroups(data: Collection, bt: BacklogTime) {
   const groups = factionGroups(data, bt);
   $("faction-groups").hidden = groups.length === 0;
-  $("fg-cards").replaceChildren(
-    ...groups.map((g) => {
-      const card = el("article", "fg-card");
-      const head = el("div", "fg-head");
-      head.append(el("h3", undefined, g.name), el("b", "fg-share", pct(g.paintedShare)));
-      const sub = el("p", "fg-sub", g.armies.length > 1 ? g.armies.join(" · ") : "");
-      const painted = el("p", "fg-sub");
-      painted.append(el("b", undefined, fmt(g.paintedPts)), document.createTextNode(` of ${fmt(g.totalPts)} pts painted`));
-      const bar = el("div", "gbar");
-      bar.setAttribute("aria-hidden", "true");
-      for (const [v, c] of [[g.paintedPts, "var(--painted)"], [g.totalPts - g.paintedPts, "var(--unpainted)"]] as [number, string][]) {
-        if (!(v > 0)) continue;
-        const s = el("span");
-        s.style.background = c;
-        s.style.flex = `${v} 0 0`;
-        bar.append(s);
-      }
-      const stats = el("dl", "fg-stats");
-      const stat = (label: string, value: Node | string, extra?: string) => {
-        const d = el("div");
-        const dd = el("dd");
-        dd.append(typeof value === "string" ? el("b", undefined, value) : value);
-        if (extra) dd.append(document.createTextNode(` ${extra}`));
-        d.append(el("dt", undefined, label), dd);
-        stats.append(d);
-      };
-      stat("Backlog points", fmt(g.backlogPts), "pts");
-      stat("Backlog models", fmt(g.backlogModels), `of ${fmt(g.models)}`);
-      const time = el("a", "tile-link");
-      time.href = "#state";
-      if (g.backlogUnits && g.noBase === g.backlogUnits) time.textContent = "no bases yet";
-      else time.append(el("b", undefined, `${hoursText(g.hoursLeft)} h`));
-      stat("Time left", time, g.noBase && g.noBase < g.backlogUnits ? `· ${g.noBase} no base yet` : undefined);
-      card.append(head);
-      if (sub.textContent) card.append(sub);
-      card.append(painted, bar, stats);
-      return card;
-    }),
-  );
+  const table = el("table", "fg-table");
+  const head = el("thead");
+  const headRow = el("tr");
+  for (const label of ["Group", "Painted", "Backlog points", "Backlog models", "Time left"]) {
+    headRow.append(el("th", label === "Group" ? undefined : "num", label));
+  }
+  head.append(headRow);
+  const body = el("tbody");
+  for (const g of groups) {
+    const row = el("tr");
+    const name = el("th", undefined, g.name);
+    name.scope = "row";
+    if (g.armies.length > 1) name.title = g.armies.join(" · ");
+    const painted = el("td", "num", pct(g.paintedShare));
+    const backlogPts = el("td", "num", `${fmt(g.backlogPts)} pts`);
+    const backlogModels = el("td", "num", `${fmt(g.backlogModels)} of ${fmt(g.models)}`);
+    const timeCell = el("td", "num");
+    const time = el("a", "tile-link");
+    time.href = "#state";
+    if (g.backlogUnits && g.noBase === g.backlogUnits) time.textContent = "no bases yet";
+    else time.textContent = `${hoursText(g.hoursLeft)} h`;
+    timeCell.append(time);
+    if (g.noBase && g.noBase < g.backlogUnits) timeCell.append(document.createTextNode(` · ${g.noBase} no base yet`));
+    row.append(name, painted, backlogPts, backlogModels, timeCell);
+    body.append(row);
+  }
+  table.append(head, body);
+  $("fg-cards").replaceChildren(table);
   const hidden = data.armies.filter((a) => HIDDEN_GROUPS.includes(a.group.trim().toLowerCase())).map((a) => a.army);
   $("fg-note").textContent =
     "Groups come from the group column on the 11th tab. Backlog points are in progress rows with no year, so they can differ from the unpainted points above." +
