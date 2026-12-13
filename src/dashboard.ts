@@ -1,4 +1,5 @@
 import { BANDS, hoursText, type BacklogTime } from "./lib/backlog-time";
+import { factionGroups, HIDDEN_GROUPS } from "./lib/faction-groups";
 import type { StateBand } from "./lib/estimate";
 import type { Army, Collection, GunplaKit, GunplaStage, Project, TimeLog } from "./lib/types";
 import {
@@ -427,6 +428,58 @@ export function swatch(color: string) {
   return s;
 }
 
+/**
+ * "By faction group" row: one card per high level group (imperial, eldar...)
+ * with painted share, backlog points and models, and hours left.
+ */
+function drawFactionGroups(data: Collection, bt: BacklogTime) {
+  const groups = factionGroups(data, bt);
+  $("faction-groups").hidden = groups.length === 0;
+  $("fg-cards").replaceChildren(
+    ...groups.map((g) => {
+      const card = el("article", "fg-card");
+      const head = el("div", "fg-head");
+      head.append(el("h3", undefined, g.name), el("b", "fg-share", pct(g.paintedShare)));
+      const sub = el("p", "fg-sub", g.armies.length > 1 ? g.armies.join(" · ") : "");
+      const painted = el("p", "fg-sub");
+      painted.append(el("b", undefined, fmt(g.paintedPts)), document.createTextNode(` of ${fmt(g.totalPts)} pts painted`));
+      const bar = el("div", "gbar");
+      bar.setAttribute("aria-hidden", "true");
+      for (const [v, c] of [[g.paintedPts, "var(--painted)"], [g.totalPts - g.paintedPts, "var(--unpainted)"]] as [number, string][]) {
+        if (!(v > 0)) continue;
+        const s = el("span");
+        s.style.background = c;
+        s.style.flex = `${v} 0 0`;
+        bar.append(s);
+      }
+      const stats = el("dl", "fg-stats");
+      const stat = (label: string, value: Node | string, extra?: string) => {
+        const d = el("div");
+        const dd = el("dd");
+        dd.append(typeof value === "string" ? el("b", undefined, value) : value);
+        if (extra) dd.append(document.createTextNode(` ${extra}`));
+        d.append(el("dt", undefined, label), dd);
+        stats.append(d);
+      };
+      stat("Backlog points", fmt(g.backlogPts), "pts");
+      stat("Backlog models", fmt(g.backlogModels), `of ${fmt(g.models)}`);
+      const time = el("a", "tile-link");
+      time.href = "#state";
+      if (g.backlogUnits && g.noBase === g.backlogUnits) time.textContent = "no bases yet";
+      else time.append(el("b", undefined, `${hoursText(g.hoursLeft)} h`));
+      stat("Time left", time, g.noBase && g.noBase < g.backlogUnits ? `· ${g.noBase} no base yet` : undefined);
+      card.append(head);
+      if (sub.textContent) card.append(sub);
+      card.append(painted, bar, stats);
+      return card;
+    }),
+  );
+  const hidden = data.armies.filter((a) => HIDDEN_GROUPS.includes(a.group.trim().toLowerCase())).map((a) => a.army);
+  $("fg-note").textContent =
+    "Groups come from the group column on the 11th tab. Backlog points are in progress rows with no year, so they can differ from the unpainted points above." +
+    (hidden.length ? ` ${hidden.join(", ")} ${hidden.length === 1 ? "is left out here but still counts" : "are left out here but still count"} in the totals above.` : "");
+}
+
 /** "Backlog time" tiles in the top strip. Hidden when there's no backlog at all. */
 function drawTimeTiles(bt: BacklogTime) {
   const t = bt.totals;
@@ -642,6 +695,7 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
 
   // Backlog time
   drawTimeTiles(bt);
+  drawFactionGroups(data, bt);
 
   // Charts
   const armyTip = tooltip($("by-army"));
