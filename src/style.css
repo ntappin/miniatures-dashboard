@@ -378,3 +378,8 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 .fg-stats dd b { color: var(--fg); font-size: .95rem; font-variant-numeric: tabular-nums; }
 .fg-stats dd a b { color: inherit; }
 .fgroups .cap { margin: 4px 0 0 2px; }
+.fg-table { font-size: .8rem; }
+.fg-table th, .fg-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.fg-table th[scope="row"] { font-family: var(--display); font-weight: 700; font-size: .95rem; }
+.fg-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fg-table thead th { font-size: .72rem; color: var(--muted); font-weight: 600; }
