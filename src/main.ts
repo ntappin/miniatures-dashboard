@@ -33,6 +33,8 @@ function route() {
   else if (editing && hash === "#log") view = "log";
   else if (editing && hash === "#work") view = "work";
   else view = "dashboard";
+  // Which collection's section leads the dashboard: #gunpla puts Gunpla first, anything else Warhammer.
+  $("view-dashboard").dataset.top = hash === "#gunpla" ? "gunpla" : "warhammer";
 
   for (const v of ["dashboard", "work", "log", "army", "state"] as View[]) $(`view-${v}`).hidden = v !== view;
   $("nav-work").classList.toggle("on", view === "work" || view === "log");
@@ -137,9 +139,27 @@ async function load() {
   await store.load(base);
   store.onChange(draw);
   window.addEventListener("hashchange", route);
+  bindCopyLinks();
   route();
   // Still signed in from earlier in this tab: go straight back to editing.
   if (editingAvailable && currentToken()) await beginEditing();
+}
+
+/** "Copy link" buttons on each collection heading: copies a link that opens the dashboard with that collection first. */
+function bindCopyLinks() {
+  document.querySelectorAll<HTMLButtonElement>("button.linkcopy").forEach((btn) => {
+    const label = btn.textContent ?? "Copy link";
+    btn.addEventListener("click", async () => {
+      const url = `${location.origin}${location.pathname}#${btn.dataset.top}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = "Copied";
+      } catch {
+        btn.textContent = url;
+      }
+      window.setTimeout(() => (btn.textContent = label), 1600);
+    });
+  });
 }
 
 load();
