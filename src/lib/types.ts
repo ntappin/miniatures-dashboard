@@ -19,6 +19,18 @@ export interface Project {
   state: string;
   pts: number;
   models: number;
+  /** Column H, hours. Only set when it's a number between 0 and 40; anything else becomes a warning. */
+  targetHours?: number;
+  /** The unit's base, from `extra bases` then `bases`. Backlog units only. */
+  base?: UnitBase;
+}
+
+export interface UnitBase {
+  kind: "round" | "oval" | "flying-small" | "flying-large" | "hull" | "unique";
+  label: string;        // "32mm", "75x42mm Oval", "Large Flying Base", "Hull"
+  widthMm?: number;
+  depthMm?: number;
+  from: "guide" | "extra";
 }
 
 /** A painting project with logged hours, used for time-per-model figures. */
@@ -30,6 +42,12 @@ export interface TimeLog {
   hours: number;
   /** Where in the sheet the hours were logged. */
   source: string;
+  /** Typical base in the batch, e.g. "32mm", "40mm", "Hull". Used for size matching. */
+  base?: string;
+  /** Year the work was done, for recency. */
+  year?: number;
+  /** true: overall averages only, never size-matched estimates (Night Goblins). */
+  averagesOnly?: boolean;
 }
 
 /** Everything the dashboard reads, as written by the sheet sync. */
