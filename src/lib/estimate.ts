@@ -57,7 +57,7 @@ export function nextStep(state: string): string {
 export const CLASS_FOOTPRINT = {
   "flying-small": 2000,
   "flying-large": 6000,
-  hull: 20000,
+  hull: 8000, // roughly a Rhino-size hull, well under a Questoris knight's 170x109mm oval
   unique: 40000,
 } as const;
 
@@ -201,7 +201,7 @@ export interface Estimate {
 }
 
 /** Samples within this size ratio count as a match. */
-const MATCH_RATIO = 1.6;
+const MATCH_RATIO = 1.7;
 /** The fewest samples an estimate is based on, when that many exist. */
 const MIN_MATCHES = 3;
 /** Closest sample further than this ratio away makes the estimate low confidence. */
@@ -216,8 +216,8 @@ export function recencyWeight(year: number | null, thisYear: number): number {
 }
 
 /**
- * How much a sample counts for its size: 1 at the same size, half at 1.6×
- * bigger or smaller, a quarter at 1.6² (about 2.6×), and so on.
+ * How much a sample counts for its size: 1 at the same size, half at 1.7×
+ * bigger or smaller, a quarter at 1.7² (about 2.9×), and so on.
  */
 export function closenessWeight(unitFootprint: number, sampleFootprint: number): number {
   return 0.5 ** (Math.abs(Math.log(unitFootprint / sampleFootprint)) / Math.log(MATCH_RATIO));
@@ -254,14 +254,17 @@ export function weightedQuantile(items: { value: number; weight: number }[], q: 
  * base size.
  *
  * - No base (or a base with no size) → null; the page shows "no base yet".
- * - Matches are samples within 1.6× the unit's footprint, topped up with the
- *   next closest until there are 3. Night Goblins-style `averagesOnly`
+ * - Matches are samples within 1.7× the unit's footprint (so 25mm and 32mm
+ *   count as close), topped up with the next closest until there are 3. A
+ *   top-up includes every sample tied with the last one picked, so the
+ *   result doesn't depend on the order of the time logs. Night Goblins-style `averagesOnly`
  *   samples are never matched.
  * - Each match is weighted by recency × size closeness: the weight halves
- *   every 2 years and every 1.6× step in size, so far-off top-ups barely count.
+ *   every 2 years and every 1.7× step in size, so far-off top-ups barely count.
  * - Minutes per model is the weighted median; low and high are the weighted
- *   25th and 75th percentiles, or ×0.7 and ×1.4 with fewer than 3 samples.
- * - Confidence is low with fewer than 3 samples within 1.6×, or when the
+ *   25th and 75th percentiles. With fewer than 3 samples within 1.7×, the
+ *   range is ×0.7 and ×1.4 of the estimate instead.
+ * - Confidence is low with fewer than 3 samples within 1.7×, or when the
  *   closest sample is more than 2× away.
  * - No sample has a size at all → the overall average of every sample, low
  *   confidence. No samples at all → null.
@@ -308,12 +311,17 @@ export function estimateUnit(p: Project, samples: TimeSample[], now: Date = new 
   }
 
   const within = candidates.filter((c) => c.closeness <= Math.log(MATCH_RATIO));
-  const chosen = within.length >= MIN_MATCHES ? within : candidates.slice(0, Math.min(MIN_MATCHES, candidates.length));
+  let chosen = within;
+  if (within.length < MIN_MATCHES) {
+    // Top up to 3 with the next closest, plus any sample tied with the last one picked.
+    const last = candidates[Math.min(MIN_MATCHES, candidates.length) - 1].closeness;
+    chosen = candidates.filter((c, i) => i < MIN_MATCHES || Math.abs(c.closeness - last) < 1e-9);
+  }
   const weighted = chosen.map((c) => ({ value: c.s.minutesPerModel, weight: sampleWeight(c.s, unitFp, thisYear) }));
 
   const median = weightedQuantile(weighted, 0.5);
   const [low, high] =
-    chosen.length >= MIN_MATCHES ? [weightedQuantile(weighted, 0.25), weightedQuantile(weighted, 0.75)] : [median * 0.7, median * 1.4];
+    within.length >= MIN_MATCHES ? [weightedQuantile(weighted, 0.25), weightedQuantile(weighted, 0.75)] : [median * 0.7, median * 1.4];
   const confidence = within.length < MIN_MATCHES || candidates[0].closeness > Math.log(FAR_RATIO) ? "low" : "ok";
   return finish(median, low, high, chosen.map((c) => c.s), confidence);
 }

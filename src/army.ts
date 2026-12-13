@@ -6,9 +6,13 @@ import type { Army, Collection, Project } from "./lib/types";
 import type { Store } from "./store";
 import { $, el, fmt, one, pct } from "./ui";
 
-/** Units picked for a new task on the army page. Starts again when you open another army. */
-const draft = { army: "", units: [] as string[], title: "" };
-/** Which unit's size-match panel is open, as "army slug|unit name". */
+/**
+ * Rows picked for a new task on the army page, by row id (the row's place in
+ * collection.projects), so units with the same name act separately. Starts
+ * again when you open another army.
+ */
+const draft = { army: "", rows: [] as number[], title: "" };
+/** Which row's size-match panel is open, as "army slug|row id". */
 let sizeOpen: string | undefined;
 
 /** Units for an army: backlog first, then this year's, then earlier years. */
@@ -47,7 +51,8 @@ export function taskRow(t: Task, store: Store, armyName?: string): HTMLLIElement
 
 export function renderArmy(army: Army, data: Collection, store: Store, bt: BacklogTime) {
   const slug = armySlug(army.army);
-  if (draft.army !== slug) Object.assign(draft, { army: slug, units: [], title: "" });
+  if (draft.army !== slug) Object.assign(draft, { army: slug, rows: [], title: "" });
+  const rowId = (u: Project) => data.projects.indexOf(u);
   if (sizeOpen && !sizeOpen.startsWith(slug + "|")) sizeOpen = undefined;
   const year = new Date(data.generatedAt).getUTCFullYear();
   const units = orderUnits(projectsForArmy(army, data.projects, data.armies), year);
@@ -93,8 +98,8 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   $("army-tasks-empty").textContent = "No tasks for this army right now.";
   $("task-form").hidden = !store.canEdit;
 
-  renderDraft(army, units, store);
-  renderSizePanel(slug, units, bt);
+  renderDraft(army, data.projects, store);
+  renderSizePanel(slug, units, bt, rowId);
 
   // Units table. Backlog rows get hours; done rows leave those columns blank.
   const body = document.querySelector("#army-units tbody")!;
@@ -102,42 +107,42 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   $("army-units-wrap").hidden = units.length === 0;
   body.replaceChildren(
     ...units.map((u) => {
-      const inDraft = draft.units.includes(u.unit);
+      const id = rowId(u);
+      const inDraft = draft.rows.includes(id);
       const tr = el("tr", (u.year === null ? "" : "done-row") + (inDraft ? " picked" : ""));
       const when = u.year === null ? "In progress" : String(u.year);
       const pill = el("span", "pill " + (u.year === null ? "pill-prog" : u.year === year ? "pill-year" : "pill-old"), when);
       const unitCell = el("td");
-      if (store.canEdit) {
-        // Clicking unit names builds a draft task in the Tasks panel.
+      if (store.canEdit && u.year === null) {
+        // Clicking backlog unit names builds a draft task in the Tasks panel. Done rows can't be added.
         const btn = el("button", "unit-link", u.unit);
         btn.type = "button";
         btn.setAttribute("aria-pressed", String(inDraft));
         btn.title = inDraft ? "Remove from the new task" : "Add to a new task";
         btn.addEventListener("click", () => {
-          draft.units = inDraft ? draft.units.filter((x) => x !== u.unit) : [...draft.units, u.unit];
+          draft.rows = inDraft ? draft.rows.filter((x) => x !== id) : [...draft.rows, id];
           renderArmy(army, data, store, bt);
-          (document.querySelector(`#army-units .unit-link[data-unit="${CSS.escape(u.unit)}"]`) as HTMLElement | null)?.focus();
+          (document.querySelector(`#army-units .unit-link[data-row="${id}"]`) as HTMLElement | null)?.focus();
         });
-        btn.dataset.unit = u.unit;
+        btn.dataset.row = String(id);
         unitCell.append(btn);
       } else unitCell.textContent = u.unit;
       const whenCell = el("td");
       whenCell.append(pill);
       tr.append(unitCell, el("td", undefined, u.state || "—"), el("td", undefined, u.pts ? fmt(u.pts) : "—"), el("td", undefined, fmt(u.models)));
-      tr.append(...timeCells(u, bt.byProject.get(u), slug, () => renderArmy(army, data, store, bt)), whenCell);
+      tr.append(...timeCells(u, bt.byProject.get(u), `${slug}|${id}`, () => renderArmy(army, data, store, bt)), whenCell);
       return tr;
     }),
   );
 }
 
 /** Left, Full, Target and Size match cells for one unit row. Blank on done rows. */
-function timeCells(u: Project, t: UnitTime | undefined, slug: string, redraw: () => void): HTMLTableCellElement[] {
+function timeCells(u: Project, t: UnitTime | undefined, key: string, redraw: () => void): HTMLTableCellElement[] {
   if (u.year !== null || !t) return [el("td"), el("td"), el("td"), el("td", "tl")];
   const e = t.estimate;
   const target = el("td", undefined, u.targetHours !== undefined ? `${hoursText(u.targetHours)} h` : "—");
   const size = el("td", "tl");
   if (e) {
-    const key = `${slug}|${u.unit}`;
     const btn = el("button", "lnk size-btn", e.sizeLabel);
     btn.type = "button";
     btn.dataset.size = key;
@@ -161,9 +166,9 @@ function timeCells(u: Project, t: UnitTime | undefined, slug: string, redraw: ()
 }
 
 /** The panel that shows what a unit's estimate was based on. */
-function renderSizePanel(slug: string, units: Project[], bt: BacklogTime) {
+function renderSizePanel(slug: string, units: Project[], bt: BacklogTime, rowId: (u: Project) => number) {
   const panel = $("size-panel");
-  const unit = sizeOpen ? units.find((u) => `${slug}|${u.unit}` === sizeOpen) : undefined;
+  const unit = sizeOpen ? units.find((u) => `${slug}|${rowId(u)}` === sizeOpen) : undefined;
   const e = unit ? bt.byProject.get(unit)?.estimate : undefined;
   panel.hidden = !unit || !e;
   if (!unit || !e) {
@@ -220,31 +225,32 @@ function renderSizePanel(slug: string, units: Project[], bt: BacklogTime) {
   panel.append(table);
 }
 
-/** Default task titles: the shared next step when every unit has the same one. */
-function draftTitles(units: Project[]) {
-  const steps = new Set(draft.units.map((n) => nextStep(units.find((u) => u.unit === n)?.state ?? "")));
+/** Default task titles: the shared next step when every picked row has the same one. */
+function draftTitles(picked: Project[]) {
+  const steps = new Set(picked.map((u) => nextStep(u.state)));
   const step = steps.size === 1 ? [...steps][0] : "Next step";
-  const n = draft.units.length;
+  const n = picked.length;
   return {
-    one: n === 1 ? `${step}: ${draft.units[0]}` : `${step} for ${n} units`,
-    each: (name: string) => nextStep(units.find((u) => u.unit === name)?.state ?? ""),
+    one: n === 1 ? `${step}: ${picked[0].unit}` : `${step} for ${n} units`,
+    each: (u: Project) => nextStep(u.state),
   };
 }
 
-/** The draft task in the Tasks panel: units picked from the table, added as one task or one each. */
-function renderDraft(army: Army, units: Project[], store: Store) {
+/** The draft task in the Tasks panel: rows picked from the table, added as one task or one task per row. */
+function renderDraft(army: Army, projects: Project[], store: Store) {
   const box = $("task-draft");
-  box.hidden = !store.canEdit || !draft.units.length;
+  box.hidden = !store.canEdit || !draft.rows.length;
   if (box.hidden) {
     box.replaceChildren();
     return;
   }
   const slug = armySlug(army.army);
-  const titles = draftTitles(units);
-  const redraw = () => renderDraft(army, units, store);
+  const picked = draft.rows.map((id) => projects[id]).filter((u): u is Project => !!u);
+  const titles = draftTitles(picked);
+  const redraw = () => renderDraft(army, projects, store);
   const syncTable = () => {
     for (const b of document.querySelectorAll<HTMLButtonElement>("#army-units .unit-link")) {
-      const on = draft.units.includes(b.dataset.unit ?? "");
+      const on = draft.rows.includes(Number(b.dataset.row));
       b.setAttribute("aria-pressed", String(on));
       b.closest("tr")?.classList.toggle("picked", on);
     }
@@ -252,16 +258,17 @@ function renderDraft(army: Army, units: Project[], store: Store) {
 
   const list = el("ul");
   list.append(
-    ...draft.units.map((name) => {
+    ...draft.rows.map((id) => {
+      const name = projects[id]?.unit ?? "";
       const li = el("li", undefined, name);
       const rm = el("button", "lnk", "Remove");
       rm.type = "button";
       rm.setAttribute("aria-label", `Remove ${name} from the new task`);
       rm.addEventListener("click", () => {
-        draft.units = draft.units.filter((x) => x !== name);
+        draft.rows = draft.rows.filter((x) => x !== id);
         redraw();
         syncTable();
-        if (!draft.units.length) ($("task-title") as HTMLInputElement).focus();
+        if (!draft.rows.length) ($("task-title") as HTMLInputElement).focus();
       });
       li.append(rm);
       return li;
@@ -280,22 +287,22 @@ function renderDraft(army: Army, units: Project[], store: Store) {
 
   const add = (tasks: Task[]) => {
     store.apply((ts) => [...ts, ...tasks]);
-    Object.assign(draft, { units: [], title: "" });
+    Object.assign(draft, { rows: [], title: "" });
     redraw();
     syncTable();
     ($("task-title") as HTMLInputElement).focus();
   };
   const oneBtn = el("button", "btn primary", "Add as one task");
   oneBtn.type = "button";
-  oneBtn.addEventListener("click", () => add([newTask(slug, draft.title.trim() || titles.one, draft.units.join("; "))]));
+  oneBtn.addEventListener("click", () => add([newTask(slug, draft.title.trim() || titles.one, picked.map((u) => u.unit).join("; "))]));
   const eachBtn = el("button", "btn outline", "One task each");
   eachBtn.type = "button";
-  eachBtn.disabled = draft.units.length < 2;
-  eachBtn.addEventListener("click", () => add(draft.units.map((u) => newTask(slug, draft.title.trim() || titles.each(u), u))));
+  eachBtn.disabled = picked.length < 2;
+  eachBtn.addEventListener("click", () => add(picked.map((u) => newTask(slug, draft.title.trim() || titles.each(u), u.unit))));
   const clear = el("button", "lnk", "Clear");
   clear.type = "button";
   clear.addEventListener("click", () => {
-    Object.assign(draft, { units: [], title: "" });
+    Object.assign(draft, { rows: [], title: "" });
     redraw();
     syncTable();
   });
@@ -303,7 +310,7 @@ function renderDraft(army: Army, units: Project[], store: Store) {
   const row = el("div", "row");
   row.append(oneBtn, eachBtn, clear);
   box.replaceChildren(
-    el("h3", undefined, `New task · ${draft.units.length} ${draft.units.length === 1 ? "unit" : "units"}`),
+    el("h3", undefined, `New task · ${picked.length} ${picked.length === 1 ? "unit" : "units"}`),
     list,
     label,
     input,

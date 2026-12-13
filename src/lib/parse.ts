@@ -1,3 +1,4 @@
+import { knownState } from "./estimate";
 import type { Army, Project, GunplaKit, GunplaStage } from "./types";
 
 /** A sheet tab as rows of cell text, the shape both the Sheets API and a CSV export give. */
@@ -122,20 +123,11 @@ export function targetHours(text: string): number | undefined {
 }
 
 /**
- * The states the backlog time estimate understands, as written in the
- * current state column (blank means not started). Any other state on a
- * backlog row gets a warning so it can be fixed on the sheet.
+ * True when the backlog time estimate understands a state (blank means not
+ * started). Any other state on a backlog row gets a warning so it can be fixed
+ * on the sheet. The list lives in estimate.ts so the two can't drift apart.
  */
-export const KNOWN_STATES = [
-  "unbuilt", "printed", "built", "primed", "airbrush", "airbrushed",
-  "paint armour", "base coated", "inked", "painted", "playable",
-];
-
-/** True when a state is blank or one of KNOWN_STATES, ignoring case and extra spaces. */
-export const isKnownState = (state: string): boolean => {
-  const s = state.trim().toLowerCase().replace(/\s+/g, " ");
-  return s === "" || KNOWN_STATES.includes(s);
-};
+export const isKnownState = (state: string): boolean => knownState(state);
 
 /**
  * Reads unit rows from the "in progress" tab, below the "year completed" header.

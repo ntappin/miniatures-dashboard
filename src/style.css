@@ -14,8 +14,9 @@
   --knight: #9b2257;
   --bad: #c1392b;
   --on-accent: #fdfbf7;
-  /* Backlog state bands, not started → painted: a light-to-dark indigo ramp. */
-  --band-0: #d6cfc3; --band-1: #a8bdd6; --band-2: #6b8fbd; --band-3: #245c9e; --band-4: #14365f;
+  /* Backlog state bands, not started → painted: a warm grey, then a light-to-dark indigo ramp.
+     The grey is the sketch's #d6cfc3 darkened to reach 3:1 against the card. */
+  --band-0: #969189; --band-1: #a8bdd6; --band-2: #6b8fbd; --band-3: #245c9e; --band-4: #14365f;
   --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -24,14 +25,14 @@
     --bg: #15130f; --panel: #1e1b17; --fg: #ece6dc; --muted: #a59c8f; --line: #332e27;
     --painted: #5a8fd6; --progress: #cf9540; --unpainted: #3d3730; --knight: #d4568c; --bad: #e0705f; --on-accent: #15130f;
     /* Dark mode flips the ramp: further along is lighter, so painted still stands out most. */
-    --band-0: #4a443c; --band-1: #3d5f8a; --band-2: #5b87c2; --band-3: #8fb3e3; --band-4: #cfe0f5;
+    --band-0: #6f665a; --band-1: #3d5f8a; --band-2: #5b87c2; --band-3: #8fb3e3; --band-4: #cfe0f5;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #15130f; --panel: #1e1b17; --fg: #ece6dc; --muted: #a59c8f; --line: #332e27;
   --painted: #5a8fd6; --progress: #cf9540; --unpainted: #3d3730; --knight: #d4568c; --bad: #e0705f; --on-accent: #15130f;
-  --band-0: #4a443c; --band-1: #3d5f8a; --band-2: #5b87c2; --band-3: #8fb3e3; --band-4: #cfe0f5;
+  --band-0: #6f665a; --band-1: #3d5f8a; --band-2: #5b87c2; --band-3: #8fb3e3; --band-4: #cfe0f5;
   color-scheme: dark;
 }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 13px; }
@@ -359,3 +360,5 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 /* Strip groups stretch to the tallest one, so the bars under each group line up. */
 .strip .group { display: flex; flex-direction: column; }
 .strip .group > .tiles { flex: 1; }
+.notice summary { cursor: pointer; color: var(--fg); font-weight: 600; }
+.notice p { margin: 6px 0 0; }

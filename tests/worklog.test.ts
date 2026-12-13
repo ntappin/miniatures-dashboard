@@ -78,4 +78,10 @@ describe("suggestTasks", () => {
     const tasks = [t("other", "venoms", "1"), t("wide", undefined, "2"), t("mine", "Rhino", "3"), t("done", "rhino", "0", { status: "done" }), t("elsewhere", undefined, "0", { army: "craftworlds" })];
     expect(suggestTasks(tasks, "agents", ["rhino"]).map((x) => x.id)).toEqual(["mine", "wide", "other"]);
   });
+  it("ranks a task for several units first for any of its units", () => {
+    const tasks = [t("wide", undefined, "1"), t("combo", "wyches; Rhino; venoms", "2"), t("other", "raider", "3")];
+    expect(suggestTasks(tasks, "agents", ["rhino"]).map((x) => x.id)).toEqual(["combo", "wide", "other"]);
+    expect(suggestTasks(tasks, "agents", ["venoms"]).map((x) => x.id)).toEqual(["combo", "wide", "other"]);
+    expect(suggestTasks(tasks, "agents", ["ven"]).map((x) => x.id)).toEqual(["wide", "combo", "other"]);
+  });
 });

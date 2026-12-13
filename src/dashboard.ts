@@ -541,10 +541,13 @@ function drawTime(data: Collection, logs: TimeLog[], bt: BacklogTime, tip: Retur
   if (unmatched.length) {
     const list = el("ul");
     list.append(...unmatched.map((u) => el("li", undefined, `${u.unit} (${u.faction})`)));
+    const n = unmatched.length;
     warn.replaceChildren(
-      el("b", undefined, `${unmatched.length} backlog ${unmatched.length === 1 ? "unit has" : "units have"} no base size, so ${unmatched.length === 1 ? "it's" : "they're"} left out of the hours. `),
-      document.createTextNode(
-        'Rename each one on the in progress tab of the toy list to match its name in GW\'s Base Size Guide, or add it to the "extra bases" tab of the 40k datasource sheet. The next sync picks it up.',
+      el("summary", undefined, `${n} ${n === 1 ? "unit needs" : "units need"} a base: rename ${n === 1 ? "it" : "them"} in the toy list or add ${n === 1 ? "it" : "them"} to extra bases`),
+      el(
+        "p",
+        undefined,
+        `These backlog units have no base size, so they're left out of the hours. Rename each one on the in progress tab of the toy list to match its name in GW's Base Size Guide, or add it to the "extra bases" tab of the 40k datasource sheet. The next sync picks it up.`,
       ),
       list,
     );

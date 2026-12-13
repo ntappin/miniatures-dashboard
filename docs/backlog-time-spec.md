@@ -103,7 +103,8 @@ export function stateBand(state: string): StateBand;
 export function nextStep(state: string): string;
 
 /** Footprint in mm² for matching. Round: π·r². Oval: π·a·b/4. Classes without a size get fixed stand-ins:
- *  flying-small 2,000 · flying-large 6,000 · hull 20,000 · unique 40,000. Check these against the real guide rows
+ *  flying-small 2,000 · flying-large 6,000 · hull 8,000 (roughly Rhino-size; a Questoris knight's 170x109mm oval is
+ *  about 14,550, so a hull no longer lands on the big-knight sample) · unique 40,000. Check these against the real guide rows
  *  (e.g. where Questoris knights land) once the import has run, and adjust. */
 export function footprint(base: UnitBase): number;
 
@@ -141,10 +142,10 @@ export function sumEstimates(es: Estimate[]): { full: number; low: number; high:
 Rules for `estimateUnit`:
 1. No `base` → null (the UI shows "no base yet").
 2. Candidates: samples without `averagesOnly`. Closeness = |ln(unitFootprint / sampleFootprint)|.
-3. Take every sample within a footprint ratio of 1.6; if fewer than 3, add the next closest up to 3.
-4. Weight each by recency × size closeness. Recency: `0.5 ** ((thisYear − year) / 2)`; unknown year counts as 3 years old. Closeness: `0.5 ** (|ln(unitFootprint / sampleFootprint)| / ln(1.6))`, so a sample 1.6× away counts half and far-off padding barely counts (`sampleWeight` in the code).
-5. Minutes per model = weighted median. Low/high = weighted 25th/75th percentile, using the same combined weights; with fewer than 3 samples use ×0.7 and ×1.4. Percentile = the first value (sorted) whose running weight passes that share of the total; landing exactly on it averages with the next value.
-6. Confidence is `low` when fewer than 3 samples matched within 1.6×, or the closest is more than 2× away.
+3. Take every sample within a footprint ratio of 1.7 (so 25mm and 32mm count as close); if fewer than 3, add the next closest up to 3, plus every sample tied (same footprint distance) with the last one added, so the result doesn't depend on the order of `time-logs.json`.
+4. Weight each by recency × size closeness. Recency: `0.5 ** ((thisYear − year) / 2)`; unknown year counts as 3 years old. Closeness: `0.5 ** (|ln(unitFootprint / sampleFootprint)| / ln(1.7))`, so a sample 1.7× away counts half and far-off padding barely counts (`sampleWeight` in the code).
+5. Minutes per model = weighted median. Low/high = weighted 25th/75th percentile, using the same combined weights; when fewer than 3 samples are within the 1.7 cutoff (even after topping up to 3), use ×0.7 and ×1.4 of the estimate instead. Percentile = the first value (sorted) whose running weight passes that share of the total; landing exactly on it averages with the next value.
+6. Confidence is `low` when fewer than 3 samples matched within 1.7×, or the closest is more than 2× away.
 7. No candidates at all → overall average of every sample (including averagesOnly), confidence `low`.
 
 Tests (`tests/estimate.test.ts`): each state's share and band; footprint for each kind; recency weighting changes the median; averagesOnly samples are skipped for matching but used for the fallback; low confidence cases; the Knights split; a unit with no base returns null.

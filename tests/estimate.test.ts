@@ -96,7 +96,7 @@ describe("footprint", () => {
     const f = (kind: UnitBase["kind"]) => footprint({ kind, label: kind, from: "guide" });
     expect(f("flying-small")).toBe(2000);
     expect(f("flying-large")).toBe(6000);
-    expect(f("hull")).toBe(20000);
+    expect(f("hull")).toBe(8000);
     expect(f("unique")).toBe(40000);
   });
 });
@@ -219,19 +219,68 @@ describe("estimateUnit", () => {
     expect(e.confidence).toBe("low");
   });
 
-  it("is low confidence with fewer than 3 matches within 1.6×, and tops up with the next closest", () => {
-    const far = footprint(round(60)); // more than 1.6× a 32mm base
+  it("is low confidence with fewer than 3 matches within 1.7×, and tops up with the next closest", () => {
+    const far = footprint(round(60)); // more than 1.7× a 32mm base
     const e = estimateUnit(unit(), [sample(10), sample(20), sample(90, { footprint: far }), sample(99, { footprint: far * 10 })], NOW)!;
     expect(e.confidence).toBe("low");
     expect(e.matches.map((m) => m.minutesPerModel)).toEqual([10, 20, 90]);
   });
 
-  it("uses ×0.7 and ×1.4 when there are fewer than 3 samples", () => {
+  it("uses ×0.7 and ×1.4 when there are fewer than 3 samples in all", () => {
     const e = estimateUnit(unit(), [sample(10), sample(20)], NOW)!;
     expect(e.minutesPerModel).toBe(15);
     expect(e.lowHours).toBeCloseTo(e.fullHours * 0.7);
     expect(e.highHours).toBeCloseTo(e.fullHours * 1.4);
     expect(e.confidence).toBe("low");
+  });
+
+  it("uses ×0.7 and ×1.4 when fewer than 3 samples are within 1.7×, even after topping up to 3", () => {
+    const far = footprint(round(60));
+    const e = estimateUnit(unit(), [sample(10), sample(20), sample(90, { footprint: far })], NOW)!;
+    expect(e.matches).toHaveLength(3);
+    expect(e.lowHours).toBeCloseTo(e.fullHours * 0.7);
+    expect(e.highHours).toBeCloseTo(e.fullHours * 1.4);
+  });
+
+  it("uses the weighted 25th and 75th percentiles when 3 or more samples are within 1.7×", () => {
+    const e = estimateUnit(unit({ models: 60 }), [sample(10), sample(20), sample(30), sample(40)], NOW)!;
+    expect(e.minutesPerModel).toBe(25);
+    expect(e.lowHours).toBeCloseTo((15 * 60) / 60);
+    expect(e.highHours).toBeCloseTo((35 * 60) / 60);
+  });
+
+  it("counts 25mm and 32mm as close", () => {
+    const e = estimateUnit(unit({ base: round(25) }), [sample(10), sample(20), sample(30)], NOW)!;
+    expect(e.confidence).toBe("ok");
+    expect(e.matches).toHaveLength(3);
+  });
+
+  it("includes every sample tied with the last top-up, whatever order the logs are in", () => {
+    const far = footprint(round(60));
+    const list = [sample(10), sample(20), sample(90, { footprint: far }), sample(50, { footprint: far })];
+    const a = estimateUnit(unit(), list, NOW)!;
+    const b = estimateUnit(unit(), [...list].reverse(), NOW)!;
+    expect(a.matches).toHaveLength(4);
+    expect(b.minutesPerModel).toBe(a.minutesPerModel);
+    expect(b.matches.map((m) => m.minutesPerModel).sort()).toEqual(a.matches.map((m) => m.minutesPerModel).sort());
+  });
+
+  it("gives the same estimates with the real logs reversed", () => {
+    const fwd = samplesFromTimeLogs(REAL_LOGS);
+    const rev = samplesFromTimeLogs([...REAL_LOGS].reverse());
+    const bases: UnitBase[] = [round(25), round(32), round(40), round(60), round(100), { kind: "hull", label: "Hull", from: "guide" }, { kind: "flying-large", label: "Large Flying Base", from: "guide" }];
+    for (const base of bases) {
+      const a = estimateUnit(unit({ base }), fwd, NOW)!;
+      const b = estimateUnit(unit({ base }), rev, NOW)!;
+      expect([b.fullHours, b.lowHours, b.highHours]).toEqual([a.fullHours, a.lowHours, a.highHours]);
+    }
+  });
+
+  it("doesn't put a 1-model Hull unit on the big-knight 480 min sample", () => {
+    const hull: UnitBase = { kind: "hull", label: "Hull", from: "guide" };
+    const e = estimateUnit(unit({ models: 1, base: hull }), samplesFromTimeLogs(REAL_LOGS), NOW)!;
+    expect(e.minutesPerModel).toBeLessThan(480);
+    expect(e.minutesPerModel).toBeLessThan(200);
   });
 
   it("is low confidence when the closest sample is more than 2× away", () => {
@@ -249,7 +298,7 @@ describe("estimateUnit", () => {
     const e = estimateUnit(unit({ models: 1, base: questoris }), samplesFromTimeLogs(REAL_LOGS), NOW)!;
     expect(e.minutesPerModel).toBeGreaterThan(400);
     expect(e.minutesPerModel).toBeLessThanOrEqual(480);
-    expect(e.confidence).toBe("low"); // only one sample within 1.6×
+    expect(e.confidence).toBe("low"); // only one sample within 1.7×
   });
 
   it("matches 32mm infantry to the real infantry logs, not knights or Night Goblins", () => {
@@ -268,15 +317,15 @@ describe("weights", () => {
     expect(recencyWeight(null, 2026)).toBeCloseTo(0.5 ** 1.5);
   });
 
-  it("halves closeness at every 1.6× step, bigger or smaller", () => {
+  it("halves closeness at every 1.7× step, bigger or smaller", () => {
     expect(closenessWeight(1000, 1000)).toBe(1);
-    expect(closenessWeight(1000, 1600)).toBeCloseTo(0.5);
-    expect(closenessWeight(1600, 1000)).toBeCloseTo(0.5);
-    expect(closenessWeight(1000, 2560)).toBeCloseTo(0.25);
+    expect(closenessWeight(1000, 1700)).toBeCloseTo(0.5);
+    expect(closenessWeight(1700, 1000)).toBeCloseTo(0.5);
+    expect(closenessWeight(1000, 2890)).toBeCloseTo(0.25);
   });
 
   it("multiplies recency and closeness", () => {
-    expect(sampleWeight(sample(10, { year: 2024, footprint: 1600 }), 1000, 2026)).toBeCloseTo(0.25);
+    expect(sampleWeight(sample(10, { year: 2024, footprint: 1700 }), 1000, 2026)).toBeCloseTo(0.25);
   });
 });
 
