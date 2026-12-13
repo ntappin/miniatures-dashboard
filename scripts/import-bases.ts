@@ -84,7 +84,8 @@ async function main() {
   // Write the new rows over the old ones first, then clear whatever is left below them.
   // If the write fails, the old rows are still there, so the tab is never left empty.
   const rows = toSheetRows(guide, new Date().toISOString());
-  await sheet.ensureRows(BASES_TAB, rows.length);
+  // One spare row below the data, so the clear range below always exists on the grid.
+  await sheet.ensureRows(BASES_TAB, rows.length + 1);
   await sheet.write(`'${BASES_TAB}'!A1`, rows);
   await sheet.clear(`'${BASES_TAB}'!A${rows.length + 1}:H`);
   console.log(`Wrote ${guide.rows.length} units to '${BASES_TAB}'${prior ? ` (was ${prior})` : ""}.`);
