@@ -470,7 +470,20 @@ function drawTime(data: Collection, logs: TimeLog[], bt: BacklogTime, tip: Retur
   wrap.replaceChildren();
   const max = Math.max(1, ...bt.armies.map((a) => a.remaining));
   if (!bt.armies.length) wrap.append(el("div", "empty", "Nothing in the backlog right now."));
-  for (const a of bt.armies) {
+  // Before any base sizes have synced there are no hours at all: show one plain
+  // message instead of a column of empty bars.
+  const anyHours = bt.armies.some((a) => a.estimated > 0);
+  $("time-key").hidden = !anyHours;
+  if (bt.armies.length && !anyHours) {
+    wrap.append(
+      el(
+        "div",
+        "empty",
+        `No hours yet: none of the ${bt.totals.units} backlog units have a base size. Hours show up here after the base size import runs and the sheet syncs again.`,
+      ),
+    );
+  }
+  for (const a of anyHours ? bt.armies : []) {
     const row = el("div", "bar time-row");
     const name = el("div", "n");
     if (a.slug) {
@@ -507,7 +520,7 @@ function drawTime(data: Collection, logs: TimeLog[], bt: BacklogTime, tip: Retur
     wrap.append(row);
   }
   const nb = $("time-nobase");
-  nb.hidden = !bt.totals.noBase;
+  nb.hidden = !bt.totals.noBase || !anyHours;
   nb.textContent = bt.totals.noBase
     ? `${bt.totals.noBase} of ${bt.totals.units} backlog units have no base yet, so their hours aren't in these bars or the totals. Their models and points still count.`
     : "";
