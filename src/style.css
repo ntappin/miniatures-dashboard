@@ -391,3 +391,12 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 #view-dashboard[data-top="gunpla"] { display: flex; flex-direction: column; }
 #view-dashboard[data-top="gunpla"] > #banner { order: -2; }
 #view-dashboard[data-top="gunpla"] > #gunpla { order: -1; }
+
+/* Army page: unit selection bar, selection column, and the painted models list. */
+.units-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: var(--bg); }
+.units-bar input[type="text"] { font: inherit; font-size: .82rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; flex: 1 1 10rem; }
+#army-units th.sel, #army-units td.sel { width: 1.6rem; padding-left: 0; padding-right: 0; text-align: center; }
+.painted-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.painted-filters input, .painted-filters select { font: inherit; font-size: .82rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+.painted-filters input { flex: 1 1 14rem; }
+#army-painted th:nth-child(2), #army-painted th:nth-child(3), #army-painted td:nth-child(2), #army-painted td:nth-child(3) { text-align: right; }

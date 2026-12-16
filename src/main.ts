@@ -1,5 +1,5 @@
 import "./style.css";
-import { bindTaskForm, renderArmy, taskRow } from "./army";
+import { bindArmyExtras, bindTaskForm, renderArmy, taskRow } from "./army";
 import { currentToken, editingAvailable, signOut } from "./auth";
 import { renderDashboard } from "./dashboard";
 import { armySlug } from "./lib/armies";
@@ -136,6 +136,7 @@ async function load() {
   }
   bindSignIn();
   bindTaskForm(store, () => current);
+  bindArmyExtras(store);
   await store.load(base);
   store.onChange(draw);
   window.addEventListener("hashchange", route);

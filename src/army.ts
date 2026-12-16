@@ -1,6 +1,7 @@
 import { armySlug, projectsForArmy } from "./lib/armies";
 import { hoursText, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { nextStep } from "./lib/estimate";
+import { filterPainted, paintedUnits, paintedYears, sortPainted, type PaintedSort } from "./lib/painted";
 import { newTask, removeTask, sortTasks, toggleTask, type Task } from "./lib/tasks";
 import type { Army, Collection, Project } from "./lib/types";
 import type { Store } from "./store";
@@ -14,6 +15,10 @@ import { $, el, fmt, one, pct } from "./ui";
 const draft = { army: "", rows: [] as number[], title: "" };
 /** Which row's size-match panel is open, as "army slug|row id". */
 let sizeOpen: string | undefined;
+/** The painted-models list: its search, year filter and sort. Reset when the army changes. */
+const painted = { query: "", year: null as number | null, key: "year" as PaintedSort, desc: true };
+/** The last render's inputs, so the controls can redraw the page without the router. */
+let last: { army: Army; data: Collection; store: Store; bt: BacklogTime; units: Project[] } | undefined;
 
 /** Units for an army: backlog first, then this year's, then earlier years. */
 function orderUnits(units: Project[], year: number): Project[] {
@@ -51,7 +56,10 @@ export function taskRow(t: Task, store: Store, armyName?: string): HTMLLIElement
 
 export function renderArmy(army: Army, data: Collection, store: Store, bt: BacklogTime) {
   const slug = armySlug(army.army);
-  if (draft.army !== slug) Object.assign(draft, { army: slug, rows: [], title: "" });
+  if (draft.army !== slug) {
+    Object.assign(draft, { army: slug, rows: [], title: "" });
+    Object.assign(painted, { query: "", year: null });
+  }
   const rowId = (u: Project) => data.projects.indexOf(u);
   if (sizeOpen && !sizeOpen.startsWith(slug + "|")) sizeOpen = undefined;
   const year = new Date(data.generatedAt).getUTCFullYear();
@@ -73,6 +81,7 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   const left = $("a-left");
   if (time?.estimated) left.replaceChildren(document.createTextNode(`${hoursText(time.remaining)} h `), el("small", undefined, `of ${hoursText(time.full)} h`));
   else left.textContent = "—";
+  last = { army, data, store, bt, units };
   const noBase = backlog.filter((u) => !bt.byProject.get(u)?.estimate);
   const nbNote = $("army-nobase");
   nbNote.hidden = !noBase.length;
@@ -99,7 +108,9 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   $("task-form").hidden = !store.canEdit;
 
   renderDraft(army, data.projects, store);
+  renderUnitsBar(army, data.projects, units, store);
   renderSizePanel(slug, units, bt, rowId);
+  renderPainted(units);
 
   // Units table. Backlog rows get hours; done rows leave those columns blank.
   const body = document.querySelector("#army-units tbody")!;
@@ -129,7 +140,19 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
       } else unitCell.textContent = u.unit;
       const whenCell = el("td");
       whenCell.append(pill);
-      tr.append(unitCell, el("td", undefined, u.state || "—"), el("td", undefined, u.pts ? fmt(u.pts) : "—"), el("td", undefined, fmt(u.models)));
+      const selCell = el("td", "sel");
+      if (store.canEdit && u.year === null) {
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = inDraft;
+        box.setAttribute("aria-label", `Select ${u.unit} for a task`);
+        box.addEventListener("change", () => {
+          draft.rows = box.checked ? [...draft.rows, id] : draft.rows.filter((x) => x !== id);
+          renderArmy(army, data, store, bt);
+        });
+        selCell.append(box);
+      }
+      tr.append(selCell, unitCell, el("td", undefined, u.state || "—"), el("td", undefined, u.pts ? fmt(u.pts) : "—"), el("td", undefined, fmt(u.models)));
       tr.append(...timeCells(u, bt.byProject.get(u), `${slug}|${id}`, () => renderArmy(army, data, store, bt)), whenCell);
       return tr;
     }),
@@ -334,4 +357,96 @@ export function bindTaskForm(store: Store, currentArmy: () => Army | undefined) 
     title.value = "";
     title.focus();
   });
+}
+
+/** The selection bar above the units table: one task for every ticked backlog unit in this army. */
+function renderUnitsBar(army: Army, projects: Project[], units: Project[], store: Store) {
+  const slug = armySlug(army.army);
+  const bar = $("units-bar");
+  const picked = draft.rows.map((id) => projects[id]).filter((u): u is Project => !!u);
+  bar.hidden = !store.canEdit || !picked.length;
+  const backlog = units.filter((u) => u.year === null);
+  const all = $("units-all") as HTMLInputElement;
+  all.hidden = !store.canEdit;
+  all.checked = backlog.length > 0 && backlog.every((u) => draft.rows.includes(projects.indexOf(u)));
+  all.indeterminate = !all.checked && backlog.some((u) => draft.rows.includes(projects.indexOf(u)));
+  if (bar.hidden) return;
+  const n = picked.length;
+  $("units-bar-count").textContent = `${n} selected`;
+  const title = $("units-bar-title") as HTMLInputElement;
+  title.placeholder = draftTitles(picked).one;
+  title.value = draft.title;
+  $("units-bar-add").textContent = `Add task to ${n} ${n === 1 ? "unit" : "units"}`;
+  // Event handlers are rebound each draw, so they always see the current selection.
+  title.oninput = () => (draft.title = title.value);
+  ($("units-bar-add") as HTMLButtonElement).onclick = () => {
+    const task = newTask(slug, title.value.trim() || draftTitles(picked).one, picked.map((u) => u.unit).join("; "));
+    store.apply((ts) => [...ts, task]);
+    Object.assign(draft, { rows: [], title: "" });
+    renderArmy(army, last!.data, store, last!.bt);
+  };
+  ($("units-bar-clear") as HTMLButtonElement).onclick = () => {
+    Object.assign(draft, { rows: [], title: "" });
+    renderArmy(army, last!.data, store, last!.bt);
+  };
+}
+
+/** Painted units for this army: search, year filter and sortable columns. */
+function renderPainted(units: Project[]) {
+  const card = $("army-painted-card");
+  const all = paintedUnits(units);
+  card.hidden = !all.length;
+  if (!all.length) return;
+  const years = paintedYears(all);
+  if (painted.year !== null && !years.includes(painted.year)) painted.year = null;
+  const year = $("painted-year") as HTMLSelectElement;
+  year.replaceChildren(new Option("All years", ""), ...years.map((y) => new Option(String(y), String(y))));
+  year.value = painted.year === null ? "" : String(painted.year);
+  const search = $("painted-search") as HTMLInputElement;
+  if (search.value !== painted.query) search.value = painted.query;
+
+  const rows = sortPainted(filterPainted(all, painted.query, painted.year), painted.key, painted.desc);
+  $("painted-count").textContent = `${rows.length} of ${all.length} units · ${fmt(rows.reduce((s, u) => s + u.models, 0))} models`;
+  $("painted-empty").hidden = rows.length > 0;
+  $("army-painted").querySelector("tbody")!.replaceChildren(
+    ...rows.map((u) => {
+      const tr = el("tr");
+      tr.append(el("td", undefined, u.unit), el("td", undefined, fmt(u.models)), el("td", undefined, u.pts ? fmt(u.pts) : "—"), el("td", undefined, String(u.year)));
+      return tr;
+    }),
+  );
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("#army-painted [data-sort]")) {
+    const on = btn.dataset.sort === painted.key;
+    btn.closest("th")!.setAttribute("aria-sort", on ? (painted.desc ? "descending" : "ascending") : "none");
+  }
+}
+
+/** Wires the selection bar, the select-all box and the painted list's controls. Call once. */
+export function bindArmyExtras(store: Store) {
+  const redraw = () => last && renderArmy(last.army, last.data, store, last.bt);
+  ($("units-all") as HTMLInputElement).addEventListener("change", (e) => {
+    if (!last) return;
+    const { data, units } = last;
+    const ids = units.filter((u) => u.year === null).map((u) => data.projects.indexOf(u));
+    const on = (e.target as HTMLInputElement).checked;
+    draft.rows = on ? [...new Set([...draft.rows, ...ids])] : draft.rows.filter((x) => !ids.includes(x));
+    redraw();
+  });
+  ($("painted-search") as HTMLInputElement).addEventListener("input", (e) => {
+    painted.query = (e.target as HTMLInputElement).value;
+    redraw();
+  });
+  ($("painted-year") as HTMLSelectElement).addEventListener("change", (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    painted.year = v ? Number(v) : null;
+    redraw();
+  });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("#army-painted [data-sort]")) {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.sort as PaintedSort;
+      if (painted.key === key) painted.desc = !painted.desc;
+      else Object.assign(painted, { key, desc: key !== "unit" });
+      redraw();
+    });
+  }
 }
