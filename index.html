@@ -243,9 +243,15 @@
             <h2>Units</h2>
             <p class="note">From the in progress tab. <b>Left</b> and <b>Full</b> are estimated hours; <b>Target</b> is your own from column H.<span class="edit-only"> Click in-progress unit names to build a task.</span></p>
             <div class="size-panel" id="size-panel" tabindex="-1" hidden></div>
+            <div class="units-bar" id="units-bar" hidden>
+              <span id="units-bar-count"></span>
+              <input id="units-bar-title" type="text" placeholder="Task, e.g. Glue bases" aria-label="Task title for the selected units" autocomplete="off" />
+              <button type="button" class="btn primary" id="units-bar-add"></button>
+              <button type="button" class="lnk" id="units-bar-clear">Clear</button>
+            </div>
             <div class="tw" id="army-units-wrap">
               <table id="army-units">
-                <thead><tr><th>Unit</th><th>State</th><th>Pts</th><th>Models</th><th>Left</th><th>Full</th><th>Target</th><th class="tl">Size match</th><th>When</th></tr></thead>
+                <thead><tr><th class="sel"><input type="checkbox" id="units-all" aria-label="Select all backlog units" /></th><th>Unit</th><th>State</th><th>Pts</th><th>Models</th><th>Left</th><th>Full</th><th>Target</th><th class="tl">Size match</th><th>When</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -253,6 +259,27 @@
             <p class="empty" id="army-units-empty" hidden>No units for this army on the in progress tab yet.</p>
           </section>
         </div>
+        <section class="card" id="army-painted-card" hidden>
+          <div class="ch"><h2>Painted models</h2><span class="note" id="painted-count"></span></div>
+          <div class="painted-filters">
+            <label class="sr" for="painted-search">Search painted units</label>
+            <input id="painted-search" type="search" placeholder="Search unit" autocomplete="off" />
+            <label class="sr" for="painted-year">Painted year</label>
+            <select id="painted-year"></select>
+          </div>
+          <div class="tw">
+            <table id="army-painted">
+              <thead><tr>
+                <th aria-sort="none"><button type="button" class="lnk" data-sort="unit">Unit</button></th>
+                <th aria-sort="none"><button type="button" class="lnk" data-sort="models">Models</button></th>
+                <th aria-sort="none"><button type="button" class="lnk" data-sort="pts">Pts</button></th>
+                <th aria-sort="none"><button type="button" class="lnk" data-sort="year">Painted</button></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty" id="painted-empty" hidden>No painted units match.</p>
+        </section>
       </main>
       <p class="foot" id="foot"></p>
       <div class="toast" id="toast" role="status" hidden></div>
