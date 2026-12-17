@@ -1,5 +1,5 @@
 import { knownState } from "./estimate";
-import type { Army, Project, GunplaKit, GunplaStage } from "./types";
+import type { Army, PaintedUnit, Project, GunplaKit, GunplaStage } from "./types";
 
 /** A sheet tab as rows of cell text, the shape both the Sheets API and a CSV export give. */
 export type Grid = string[][];
@@ -47,6 +47,23 @@ export interface ArmyTabUnit {
 }
 
 const HEADER_WORDS = /^(unit|model|models|total|totals|name)$/i;
+
+/**
+ * Painted rows from an army tab's standard block: unit in column A, models in
+ * B, base size in C, and status in D. Only rows marked "painted" are kept.
+ */
+export function parseArmyTabPainted(tab: string, grid: Grid): PaintedUnit[] {
+  const out: PaintedUnit[] = [];
+  for (const row of grid) {
+    const unit = cell(row, 0);
+    const count = cell(row, 1);
+    if (!unit || HEADER_WORDS.test(unit) || !/[a-z]/i.test(unit)) continue;
+    if (cell(row, 3).toLowerCase() !== "painted") continue;
+    if (!/^\d+$/.test(count) || Number(count) <= 0) continue;
+    out.push({ tab, unit, models: Number(count), base: cell(row, 2) });
+  }
+  return out;
+}
 
 /**
  * Reads unit names and model counts from an army tab: every row with a name

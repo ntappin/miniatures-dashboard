@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findArmyTabUnit, isKnownState, parseArmies, parseArmyTab, parseCsv, gunplaStage, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed, targetHours } from "../src/lib/parse";
+import { findArmyTabUnit, isKnownState, parseArmies, parseArmyTab, parseArmyTabPainted, parseCsv, gunplaStage, parseGunpla, parseRoughDate, parseProjects, parseProjectsDetailed, targetHours } from "../src/lib/parse";
 
 const fixture = (name: string) => parseCsv(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -279,5 +279,21 @@ describe("targetHours and isKnownState", () => {
   });
   it("knows the states the estimate uses", () => {
     expect(["", "Primed", "paint  armour", "playable", "done", "pastel/blue"].map(isKnownState)).toEqual([true, true, true, true, false, false]);
+  });
+});
+
+describe("parseArmyTabPainted", () => {
+  it("keeps only painted rows with a model count, and reads the base", () => {
+    const grid = [
+      ["unit (GW name)", "models", "base size", "status"],
+      ["Scourges", "14", "32mm", "painted"],
+      ["Haemonculus", "0", "25mm", "painted"],
+      ["Archon", "2", "25mm", "unpainted"],
+      ["Voidraven Bomber", "1", "120x92mm Oval Base", "painted"],
+    ];
+    expect(parseArmyTabPainted("Dark Eldar", grid)).toEqual([
+      { tab: "Dark Eldar", unit: "Scourges", models: 14, base: "32mm" },
+      { tab: "Dark Eldar", unit: "Voidraven Bomber", models: 1, base: "120x92mm Oval Base" },
+    ]);
   });
 });
