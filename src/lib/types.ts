@@ -67,6 +67,18 @@ export interface Collection {
   gunpla?: GunplaKit[];
   /** Backlog units the sync couldn't find a base for, so Nathan can rename them. */
   unmatchedUnits?: { faction: string; unit: string }[];
+  /** Painted units from every army tab's standard block (unit, models, base, status = painted). */
+  painted?: PaintedUnit[];
+}
+
+/** One painted row from an army tab's standard block. */
+export interface PaintedUnit {
+  /** The army tab it came from, e.g. "Dark Eldar". */
+  tab: string;
+  unit: string;
+  models: number;
+  /** Base size as written on the tab, e.g. "32mm"; blank when not given. */
+  base: string;
 }
 
 /** Where a gunpla kit is at, from its status on the gunpla tab. */

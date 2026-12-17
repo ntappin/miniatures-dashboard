@@ -1,38 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { filterPainted, paintedUnits, paintedYears, sortPainted } from "../src/lib/painted";
-import type { Project } from "../src/lib/types";
+import { filterPainted, sortPainted } from "../src/lib/painted";
+import type { PaintedUnit } from "../src/lib/types";
 
-const unit = (name: string, year: number | null, models: number, pts: number): Project => ({
-  year, faction: "Drukhari", unit: name, state: "", pts, models,
-});
+const unit = (name: string, models: number, base: string): PaintedUnit => ({ tab: "Dark Eldar", unit: name, models, base });
 const units = [
-  unit("scourges", 2024, 10, 240),
-  unit("bomber", 2025, 1, 235),
-  unit("kabalite warriors", null, 30, 220),
-  unit("Raider", 2025, 1, 180),
+  unit("Scourges", 14, "32mm"),
+  unit("Bomber", 1, "120x92mm Oval Base"),
+  unit("Raider", 5, "Large Flying Base"),
 ];
 
-describe("painted units", () => {
-  it("keeps only units with a year", () => {
-    expect(paintedUnits(units).map((u) => u.unit)).toEqual(["scourges", "bomber", "Raider"]);
-  });
-
-  it("lists years newest first, once each", () => {
-    expect(paintedYears(paintedUnits(units))).toEqual([2025, 2024]);
-  });
-
+describe("painted list", () => {
   it("filters by name, ignoring case and spaces", () => {
-    expect(filterPainted(paintedUnits(units), "  RAID ", null).map((u) => u.unit)).toEqual(["Raider"]);
-  });
-
-  it("filters by year", () => {
-    expect(filterPainted(paintedUnits(units), "", 2024).map((u) => u.unit)).toEqual(["scourges"]);
+    expect(filterPainted(units, "  RAID ").map((u) => u.unit)).toEqual(["Raider"]);
+    expect(filterPainted(units, "").length).toBe(3);
   });
 
   it("sorts by a column, with the name as the tie-break", () => {
-    const rows = paintedUnits(units);
-    expect(sortPainted(rows, "year", true).map((u) => u.unit)).toEqual(["bomber", "Raider", "scourges"]);
-    expect(sortPainted(rows, "pts", false).map((u) => u.unit)).toEqual(["Raider", "bomber", "scourges"]);
-    expect(sortPainted(rows, "unit", false).map((u) => u.unit)).toEqual(["bomber", "Raider", "scourges"]);
+    expect(sortPainted(units, "unit", false).map((u) => u.unit)).toEqual(["Bomber", "Raider", "Scourges"]);
+    expect(sortPainted(units, "models", true).map((u) => u.unit)).toEqual(["Scourges", "Raider", "Bomber"]);
+    expect(sortPainted(units, "base", false).map((u) => u.base)).toEqual(["120x92mm Oval Base", "32mm", "Large Flying Base"]);
   });
 });

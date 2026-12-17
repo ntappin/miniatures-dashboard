@@ -1,9 +1,9 @@
-import { armySlug, projectsForArmy } from "./lib/armies";
+import { armyForFaction, armySlug, projectsForArmy } from "./lib/armies";
 import { hoursText, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { nextStep } from "./lib/estimate";
-import { filterPainted, paintedUnits, paintedYears, sortPainted, type PaintedSort } from "./lib/painted";
+import { filterPainted, sortPainted, type PaintedSort } from "./lib/painted";
 import { newTask, removeTask, sortTasks, toggleTask, type Task } from "./lib/tasks";
-import type { Army, Collection, Project } from "./lib/types";
+import type { Army, Collection, PaintedUnit, Project } from "./lib/types";
 import type { Store } from "./store";
 import { $, el, fmt, one, pct } from "./ui";
 
@@ -15,8 +15,8 @@ import { $, el, fmt, one, pct } from "./ui";
 const draft = { army: "", rows: [] as number[], title: "" };
 /** Which row's size-match panel is open, as "army slug|row id". */
 let sizeOpen: string | undefined;
-/** The painted-models list: its search, year filter and sort. Reset when the army changes. */
-const painted = { query: "", year: null as number | null, key: "year" as PaintedSort, desc: true };
+/** The painted-models list: its search and sort. The search resets when the army changes. */
+const painted = { query: "", key: "unit" as PaintedSort, desc: false };
 /** The last render's inputs, so the controls can redraw the page without the router. */
 let last: { army: Army; data: Collection; store: Store; bt: BacklogTime; units: Project[] } | undefined;
 
@@ -58,7 +58,7 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   const slug = armySlug(army.army);
   if (draft.army !== slug) {
     Object.assign(draft, { army: slug, rows: [], title: "" });
-    Object.assign(painted, { query: "", year: null });
+    painted.query = "";
   }
   const rowId = (u: Project) => data.projects.indexOf(u);
   if (sizeOpen && !sizeOpen.startsWith(slug + "|")) sizeOpen = undefined;
@@ -110,7 +110,7 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   renderDraft(army, data.projects, store);
   renderUnitsBar(army, data.projects, units, store);
   renderSizePanel(slug, units, bt, rowId);
-  renderPainted(units);
+  renderPainted(data.painted ?? [], army, data);
 
   // Units table. Backlog rows get hours; done rows leave those columns blank.
   const body = document.querySelector("#army-units tbody")!;
@@ -391,27 +391,22 @@ function renderUnitsBar(army: Army, projects: Project[], units: Project[], store
   };
 }
 
-/** Painted units for this army: search, year filter and sortable columns. */
-function renderPainted(units: Project[]) {
+/** Painted rows for this army from the army tabs: search and sortable columns. */
+function renderPainted(all: PaintedUnit[], army: Army, data: Collection) {
   const card = $("army-painted-card");
-  const all = paintedUnits(units);
-  card.hidden = !all.length;
-  if (!all.length) return;
-  const years = paintedYears(all);
-  if (painted.year !== null && !years.includes(painted.year)) painted.year = null;
-  const year = $("painted-year") as HTMLSelectElement;
-  year.replaceChildren(new Option("All years", ""), ...years.map((y) => new Option(String(y), String(y))));
-  year.value = painted.year === null ? "" : String(painted.year);
+  const mine = all.filter((p) => armyForFaction(p.tab, data.armies) === army);
+  card.hidden = !mine.length;
+  if (!mine.length) return;
   const search = $("painted-search") as HTMLInputElement;
   if (search.value !== painted.query) search.value = painted.query;
 
-  const rows = sortPainted(filterPainted(all, painted.query, painted.year), painted.key, painted.desc);
-  $("painted-count").textContent = `${rows.length} of ${all.length} units · ${fmt(rows.reduce((s, u) => s + u.models, 0))} models`;
+  const rows = sortPainted(filterPainted(mine, painted.query), painted.key, painted.desc);
+  $("painted-count").textContent = `${rows.length} of ${mine.length} units · ${fmt(rows.reduce((s, u) => s + u.models, 0))} models`;
   $("painted-empty").hidden = rows.length > 0;
   $("army-painted").querySelector("tbody")!.replaceChildren(
     ...rows.map((u) => {
       const tr = el("tr");
-      tr.append(el("td", undefined, u.unit), el("td", undefined, fmt(u.models)), el("td", undefined, u.pts ? fmt(u.pts) : "—"), el("td", undefined, String(u.year)));
+      tr.append(el("td", undefined, u.unit), el("td", undefined, u.base || "—"), el("td", undefined, fmt(u.models)));
       return tr;
     }),
   );
@@ -436,16 +431,11 @@ export function bindArmyExtras(store: Store) {
     painted.query = (e.target as HTMLInputElement).value;
     redraw();
   });
-  ($("painted-year") as HTMLSelectElement).addEventListener("change", (e) => {
-    const v = (e.target as HTMLSelectElement).value;
-    painted.year = v ? Number(v) : null;
-    redraw();
-  });
   for (const btn of document.querySelectorAll<HTMLButtonElement>("#army-painted [data-sort]")) {
     btn.addEventListener("click", () => {
       const key = btn.dataset.sort as PaintedSort;
       if (painted.key === key) painted.desc = !painted.desc;
-      else Object.assign(painted, { key, desc: key !== "unit" });
+      else Object.assign(painted, { key, desc: false });
       redraw();
     });
   }

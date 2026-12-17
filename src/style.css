@@ -399,4 +399,4 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 .painted-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .painted-filters input, .painted-filters select { font: inherit; font-size: .82rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 .painted-filters input { flex: 1 1 14rem; }
-#army-painted th:nth-child(2), #army-painted th:nth-child(3), #army-painted td:nth-child(2), #army-painted td:nth-child(3) { text-align: right; }
+#army-painted th:nth-child(3), #army-painted td:nth-child(3) { text-align: right; }
