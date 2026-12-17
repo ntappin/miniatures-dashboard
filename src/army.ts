@@ -1,6 +1,7 @@
 import { armyForFaction, armySlug, projectsForArmy } from "./lib/armies";
 import { hoursText, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { nextStep } from "./lib/estimate";
+import { armySummary, type ArmySummary, type SummaryRow } from "./lib/army-summary";
 import { filterPainted, sortPainted, type PaintedSort } from "./lib/painted";
 import { newTask, removeTask, sortTasks, toggleTask, type Task } from "./lib/tasks";
 import type { Army, Collection, PaintedUnit, Project } from "./lib/types";
@@ -111,6 +112,27 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   renderUnitsBar(army, data.projects, units, store);
   renderSizePanel(slug, units, bt, rowId);
   renderPainted(data.painted ?? [], army, data);
+
+  // Subtotals: the in progress footer on the units table, and the whole army card.
+  const sum = armySummary(army, data.projects, data.armies, data.painted ?? []);
+  const hours = time?.estimated ? time : undefined;
+  const foot = el("tr");
+  const label = el("th", undefined, `In progress · ${fmt(sum.inProgress.units)} ${sum.inProgress.units === 1 ? "unit" : "units"}`);
+  label.scope = "row";
+  label.colSpan = 2;
+  foot.append(
+    el("td", "sel"),
+    label,
+    el("td", undefined, fmt(sum.inProgress.pts)),
+    el("td", undefined, fmt(sum.inProgress.models)),
+    el("td", "left", hours ? `${hoursText(hours.remaining)} h` : "—"),
+    el("td", undefined, hours ? `${hoursText(hours.full)} h` : "—"),
+    el("td"),
+    el("td", "tl"),
+    el("td"),
+  );
+  $("army-units-foot").replaceChildren(...(sum.inProgress.units ? [foot] : []));
+  renderWhole(sum);
 
   // Units table. Backlog rows get hours; done rows leave those columns blank.
   const body = document.querySelector("#army-units tbody")!;
@@ -410,6 +432,11 @@ function renderPainted(all: PaintedUnit[], army: Army, data: Collection) {
       return tr;
     }),
   );
+  const pf = el("tr");
+  const pl = el("th", undefined, `Done · ${fmt(rows.length)} ${rows.length === 1 ? "unit" : "units"}`);
+  pl.scope = "row";
+  pf.append(pl, el("td"), el("td", undefined, fmt(rows.reduce((s, u) => s + u.models, 0))));
+  $("painted-foot").replaceChildren(...(rows.length ? [pf] : []));
   for (const btn of document.querySelectorAll<HTMLButtonElement>("#army-painted [data-sort]")) {
     const on = btn.dataset.sort === painted.key;
     btn.closest("th")!.setAttribute("aria-sort", on ? (painted.desc ? "descending" : "ascending") : "none");
@@ -439,4 +466,33 @@ export function bindArmyExtras(store: Store) {
       redraw();
     });
   }
+}
+
+/** The whole army card: in progress, done and the total, with a note when the rows and the 11th tab disagree. */
+function renderWhole(sum: ArmySummary) {
+  const row = (name: string, r: SummaryRow, sub?: string) => {
+    const tr = el("tr");
+    const th = el("th", undefined, name);
+    th.scope = "row";
+    if (sub) th.append(el("span", "whole-sub", sub));
+    tr.append(th, el("td", undefined, r.units === null ? "—" : fmt(r.units)), el("td", undefined, fmt(r.models)), el("td", undefined, fmt(r.pts)));
+    return tr;
+  };
+  $("army-whole").querySelector("tbody")!.replaceChildren(
+    row("In progress", sum.inProgress, "in progress tab"),
+    row("Done", sum.done, sum.done.from),
+  );
+  $("army-whole").querySelector("tfoot")!.replaceChildren(row("Whole army", sum.whole));
+
+  const gaps: string[] = [];
+  const dm = sum.whole.models - sum.sheet.models;
+  const dp = sum.whole.pts - sum.sheet.pts;
+  if (dm) gaps.push(`${fmt(Math.abs(dm))} ${dm > 0 ? "more" : "fewer"} models than its ${fmt(sum.sheet.models)}`);
+  if (Math.abs(dp) >= 0.5) gaps.push(`${fmt(Math.abs(dp))} ${dp > 0 ? "more" : "fewer"} pts than its ${fmt(sum.sheet.pts)}`);
+  const note = $("army-whole-note");
+  note.textContent =
+    (sum.done.from === "11th tab"
+      ? "No army tab lists painted units for this army yet, so Done comes from the 11th tab: its painted points, and its models minus the backlog."
+      : "Done points are the 11th tab's painted total; the army tabs don't list points.") +
+    (gaps.length ? ` These rows add up to ${gaps.join(" and ")}, so one of the tabs may need a fix.` : "");
 }

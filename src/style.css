@@ -400,3 +400,11 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 .painted-filters input, .painted-filters select { font: inherit; font-size: .82rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 .painted-filters input { flex: 1 1 14rem; }
 #army-painted th:nth-child(3), #army-painted td:nth-child(3) { text-align: right; }
+/* Army page: tasks and the whole army card share the left column. */
+.army-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#army-units tfoot th, #army-units tfoot td, #army-painted tfoot th, #army-painted tfoot td { font-weight: 600; color: var(--fg); border-top: 1px solid var(--fg); border-bottom: 0; position: sticky; bottom: 0; background: var(--panel); }
+#army-units tfoot th { text-align: right; }
+#army-painted tfoot th { text-align: left; }
+#army-whole th[scope="row"] { text-align: left; font-weight: 400; }
+#army-whole .whole-sub { display: block; font-size: .7rem; color: var(--muted); }
+#army-whole tfoot th, #army-whole tfoot td { font-weight: 600; border-top: 1px solid var(--fg); border-bottom: 0; }
