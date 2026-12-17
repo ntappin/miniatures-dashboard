@@ -226,6 +226,7 @@
           <div class="tile k-left"><div class="l">Time left</div><div class="v" id="a-left">—</div></div>
         </section>
         <div class="grid">
+          <div class="army-side">
           <section class="card" id="army-tasks-card">
             <div class="ch"><h2>Tasks</h2><span class="note" id="army-task-count"></span></div>
             <form id="task-form" class="task-form">
@@ -239,6 +240,18 @@
             <ul class="tasks" id="army-tasks"></ul>
             <p class="empty" id="army-tasks-empty">No tasks for this army right now.</p>
           </section>
+          <section class="card" id="army-whole-card">
+            <div class="ch"><h2>Whole army</h2></div>
+            <div class="tw">
+              <table id="army-whole">
+                <thead><tr><th></th><th>Units</th><th>Models</th><th>Pts</th></tr></thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+            <p class="cap" id="army-whole-note"></p>
+          </section>
+          </div>
           <section class="card" id="army-units-card">
             <h2>Units</h2>
             <p class="note">From the in progress tab. <b>Left</b> and <b>Full</b> are estimated hours; <b>Target</b> is your own from column H.<span class="edit-only"> Click in-progress unit names to build a task.</span></p>
@@ -253,6 +266,7 @@
               <table id="army-units">
                 <thead><tr><th class="sel"><input type="checkbox" id="units-all" aria-label="Select all backlog units" /></th><th>Unit</th><th>State</th><th>Pts</th><th>Models</th><th>Left</th><th>Full</th><th>Target</th><th class="tl">Size match</th><th>When</th></tr></thead>
                 <tbody></tbody>
+                <tfoot id="army-units-foot"></tfoot>
               </table>
             </div>
             <p class="cap" id="army-nobase" hidden></p>
@@ -273,6 +287,7 @@
                 <th aria-sort="none"><button type="button" class="lnk" data-sort="models">Models</button></th>
               </tr></thead>
               <tbody></tbody>
+              <tfoot id="painted-foot"></tfoot>
             </table>
           </div>
           <p class="empty" id="painted-empty" hidden>No painted units match.</p>
