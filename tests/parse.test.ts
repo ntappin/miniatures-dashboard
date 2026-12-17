@@ -296,4 +296,29 @@ describe("parseArmyTabPainted", () => {
       { tab: "Dark Eldar", unit: "Voidraven Bomber", models: 1, base: "120x92mm Oval Base" },
     ]);
   });
+
+  it("treats 'complete' as painted, as the Craftworld tab does", () => {
+    const grid = [
+      ["unit (GW name)", "models", "base size", "status"],
+      ["The Yncarne", "1", "80mm", "complete"],
+      ["Avatar of Khaine", "1", "80mm", "playable"],
+    ];
+    expect(parseArmyTabPainted("Craftworld", grid)).toEqual([
+      { tab: "Craftworld", unit: "The Yncarne", models: 1, base: "80mm" },
+    ]);
+  });
+
+  it("reads the Votann layout from its header row (models in C, status in E, base in F)", () => {
+    const grid = [
+      ["", "", "28"],
+      ["", "model", "model count", "496", "current status", "base size", "next steps"],
+      ["Exo-Suit Guard", "EINHYR HEARTHGUARD", "5", "75", "painted", "32", "base"],
+      ["Dwarf Champion", "EINHYR champion", "1", "52", "printed", "40", "assemble and paint"],
+      ["Berserkers", "CTHONIAN BESERKS", "5", "75", "painted", "28+50", "base"],
+    ];
+    expect(parseArmyTabPainted("Votann", grid)).toEqual([
+      { tab: "Votann", unit: "Exo-Suit Guard", models: 5, base: "32" },
+      { tab: "Votann", unit: "Berserkers", models: 5, base: "28+50" },
+    ]);
+  });
 });

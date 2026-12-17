@@ -64,7 +64,7 @@ async function readArmyTabs(
   const titles = body.sheets.map((s) => s.properties.title).filter((t) => armyForFaction(t, armies));
   if (!titles.length) return { units: [], painted: [] };
   const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet`);
-  for (const t of titles) url.searchParams.append("ranges", `'${t.replace(/'/g, "''")}'!A1:D200`);
+  for (const t of titles) url.searchParams.append("ranges", `'${t.replace(/'/g, "''")}'!A1:H200`);
   url.searchParams.set("valueRenderOption", "UNFORMATTED_VALUE");
   const got = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   const data = (await got.json()) as { valueRanges?: { values?: unknown[][] }[]; error?: { message: string } };

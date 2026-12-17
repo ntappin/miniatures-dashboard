@@ -48,19 +48,37 @@ export interface ArmyTabUnit {
 
 const HEADER_WORDS = /^(unit|model|models|total|totals|name)$/i;
 
+/** Status words that mean a model is finished. Some tabs say "complete" instead of "painted". */
+const PAINTED_STATUS = new Set(["painted", "complete"]);
+
 /**
  * Painted rows from an army tab's standard block: unit in column A, models in
- * B, base size in C, and status in D. Only rows marked "painted" are kept.
+ * B, base size in C, and status in D. Only rows marked "painted" (or "complete")
+ * are kept.
+ *
+ * The Votann tab has its own layout: its header row has "model count" in C,
+ * "current status" in E and "base size" in F, so those columns are read when
+ * the header row is found.
  */
 export function parseArmyTabPainted(tab: string, grid: Grid): PaintedUnit[] {
+  const layout = { unit: 0, models: 1, base: 2, status: 3 };
+  const norm = (c: string) => (c ?? "").toString().trim().toLowerCase();
+  const header = grid.find((r) => r.some((c) => norm(c) === "current status"));
+  if (header) {
+    const at = (name: string) => header.findIndex((c) => norm(c) === name);
+    const models = at("model count");
+    const base = at("base size");
+    const status = at("current status");
+    if (models >= 0 && base >= 0 && status >= 0) Object.assign(layout, { models, base, status });
+  }
   const out: PaintedUnit[] = [];
   for (const row of grid) {
-    const unit = cell(row, 0);
-    const count = cell(row, 1);
+    const unit = cell(row, layout.unit);
+    const count = cell(row, layout.models);
     if (!unit || HEADER_WORDS.test(unit) || !/[a-z]/i.test(unit)) continue;
-    if (cell(row, 3).toLowerCase() !== "painted") continue;
+    if (!PAINTED_STATUS.has(cell(row, layout.status).toLowerCase())) continue;
     if (!/^\d+$/.test(count) || Number(count) <= 0) continue;
-    out.push({ tab, unit, models: Number(count), base: cell(row, 2) });
+    out.push({ tab, unit, models: Number(count), base: cell(row, layout.base) });
   }
   return out;
 }
