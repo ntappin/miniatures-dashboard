@@ -56,6 +56,23 @@ describe("parseProjects", () => {
   });
 });
 
+describe("army tab standard block", () => {
+  // The four-column block every army tab now starts with: unit (GW name), models, base size, status.
+  it("reads the unit name and model count from the standard block", () => {
+    const units = parseArmyTab("Night Lords", [
+      ["unit (GW name)", "models", "base size", "status"],
+      ["", "", "", ""],
+      ["Contemptor-Achillus Dreadnought", "2", "60mm", "painted"],
+      ["Dreadnought", "5", "60mm", ""],
+      ["Hand of the Archon", "0", "", "unpainted"],
+    ]);
+    expect(units).toEqual([
+      { tab: "Night Lords", unit: "Contemptor-Achillus Dreadnought", models: 2 },
+      { tab: "Night Lords", unit: "Dreadnought", models: 5 },
+    ]);
+  });
+});
+
 describe("filling gaps from the army tabs", () => {
   // Rows and tab entries as they are on the real sheet.
   const units = [
