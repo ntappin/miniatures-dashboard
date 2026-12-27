@@ -9,17 +9,18 @@ import type { Army, Collection, TimeLog } from "./lib/types";
 import { Store } from "./store";
 import { renderState } from "./state";
 import { $, el } from "./ui";
+import { bindUnpainted, renderUnpainted } from "./unpainted";
 import { renderLog, renderWorkbench, startLog } from "./workbench";
 
 const store = new Store();
 let data: Collection | undefined;
 let backlog: BacklogTime | undefined;
 let current: Army | undefined;
-type View = "dashboard" | "work" | "log" | "army" | "state";
+type View = "dashboard" | "work" | "log" | "army" | "state" | "unpainted";
 let view: View = "dashboard";
 
 /**
- * Routes: #army/<slug>, #state (backlog by state), and when signed in #work (the workbench) and #log.
+ * Routes: #army/<slug>, #state (backlog by state), #unpainted (every backlog unit), and when signed in #work (the workbench) and #log.
  * Signed in, an empty hash opens the workbench; signed out it's the dashboard.
  */
 function route() {
@@ -30,15 +31,16 @@ function route() {
   const editing = store.canEdit;
   if (current) view = "army";
   else if (hash === "#state") view = "state";
+  else if (hash === "#unpainted") view = "unpainted";
   else if (editing && hash === "#log") view = "log";
   else if (editing && hash === "#work") view = "work";
   else view = "dashboard";
   // Which collection's section leads the dashboard: #gunpla puts Gunpla first, anything else Warhammer.
   $("view-dashboard").dataset.top = hash === "#gunpla" ? "gunpla" : "warhammer";
 
-  for (const v of ["dashboard", "work", "log", "army", "state"] as View[]) $(`view-${v}`).hidden = v !== view;
+  for (const v of ["dashboard", "work", "log", "army", "state", "unpainted"] as View[]) $(`view-${v}`).hidden = v !== view;
   $("nav-work").classList.toggle("on", view === "work" || view === "log");
-  $("nav-dash").classList.toggle("on", view === "dashboard" || view === "state");
+  $("nav-dash").classList.toggle("on", view === "dashboard" || view === "state" || view === "unpainted");
   $("nav-dash").setAttribute("href", "#dashboard");
 
   if (view === "log") startLog();
@@ -46,13 +48,14 @@ function route() {
   window.scrollTo(0, 0);
   document.title = current
     ? `${current.army} · Miniatures Collection`
-    : view === "dashboard" ? "Miniatures Collection" : view === "state" ? "Backlog by state · Miniatures Collection" : "Workbench · Miniatures Collection";
+    : view === "dashboard" ? "Miniatures Collection" : view === "state" ? "Backlog by state · Miniatures Collection" : view === "unpainted" ? "Unpainted models · Miniatures Collection" : "Workbench · Miniatures Collection";
 }
 
 function draw() {
   if (!data || !backlog) return;
   if (view === "army" && current) renderArmy(current, data, store, backlog);
   if (view === "state") renderState(backlog, store);
+  if (view === "unpainted") renderUnpainted(data, backlog);
   if (view === "work") renderWorkbench(data, store);
   if (view === "log") renderLog(data, store, () => (location.hash = "work"));
   renderNextUp();
@@ -137,6 +140,7 @@ async function load() {
   bindSignIn();
   bindTaskForm(store, () => current);
   bindArmyExtras(store);
+  bindUnpainted();
   await store.load(base);
   store.onChange(draw);
   window.addEventListener("hashchange", route);

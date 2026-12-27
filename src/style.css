@@ -400,3 +400,23 @@ a:focus-visible, summary:focus-visible, .lnk:focus-visible, .size-panel:focus-vi
 .painted-filters input, .painted-filters select { font: inherit; font-size: .82rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 .painted-filters input { flex: 1 1 14rem; }
 #army-painted th:nth-child(3), #army-painted td:nth-child(3) { text-align: right; }
+
+/* #unpainted view, and the tile that opens it */
+#view-unpainted { display: flex; flex-direction: column; gap: 10px; }
+a.tile-go { display: block; color: inherit; text-decoration: none; }
+a.tile-go:hover { border-color: var(--muted); }
+a.tile-go:hover .tile-link { text-decoration: underline; }
+a.tile-go:focus-visible { border-radius: 8px; }
+#up-wrap { max-height: none; }
+#up-table td { padding: 5px 6px; }
+#up-table th.tl, #up-table td.tl { text-align: left; }
+#up-table td.unit { font-weight: 600; white-space: normal; min-width: 9rem; }
+#up-table td.left { font-weight: 600; }
+#up-table td.left .rough, #up-table td.left .nobase { font-weight: 400; }
+#up-table td.range { color: var(--muted); }
+#up-table td.army a { color: var(--fg); }
+#up-table .army { text-transform: capitalize; }
+#up-table td.army a:hover { color: var(--painted); }
+#up-table th button:focus-visible { outline: 2px solid var(--painted); outline-offset: 2px; }
+/* Wide screens fit the whole table, so the headings can stick to the top of the page. */
+@media (min-width: 60.01rem) { #up-wrap { overflow: visible; } }
