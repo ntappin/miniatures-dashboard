@@ -1,7 +1,7 @@
 import type { UnitTime } from "./backlog-time";
 import { doneShare, type StateBand } from "./estimate";
 
-export type UnpaintedSort = "unit" | "army" | "state" | "next" | "models" | "pts" | "left" | "full";
+export type UnpaintedSort = "unit" | "army" | "state" | "next" | "done" | "models" | "pts" | "left" | "full";
 
 export interface UnpaintedFilter {
   /** Matches unit and army names; case and extra spaces ignored. */
@@ -30,7 +30,8 @@ function sortValue(u: UnitTime, key: UnpaintedSort): string | number | undefined
     case "army": return u.armyName.toLowerCase();
     // State and next step both follow the order the work goes in, not the alphabet.
     case "state":
-    case "next": return doneShare(u.project.state);
+    case "next":
+    case "done": return doneShare(u.project.state);
     case "models": return u.project.models;
     case "pts": return u.project.pts;
     case "left": return u.estimate?.remainingHours;
@@ -38,7 +39,14 @@ function sortValue(u: UnitTime, key: UnpaintedSort): string | number | undefined
   }
 }
 
-/** Sorts by one column. Units with no estimate stay at the bottom either way; ties fall back to the unit name. */
+/** How far along a unit is: these columns all sort by it. */
+const PROGRESS: UnpaintedSort[] = ["state", "next", "done"];
+
+/**
+ * Sorts by one column. Units with no estimate stay at the bottom either way.
+ * When units are equally far along, the one with fewer hours left counts as
+ * closer to finished. Remaining ties fall back to the unit name.
+ */
 export function sortUnpainted(units: UnitTime[], key: UnpaintedSort, desc: boolean): UnitTime[] {
   const dir = desc ? -1 : 1;
   return [...units].sort((a, b) => {
@@ -47,6 +55,13 @@ export function sortUnpainted(units: UnitTime[], key: UnpaintedSort, desc: boole
     if (va === undefined || vb === undefined) {
       if (va !== vb) return va === undefined ? 1 : -1;
     } else if (va !== vb) return (va < vb ? -1 : 1) * dir;
+    if (PROGRESS.includes(key)) {
+      const ha = a.estimate?.remainingHours;
+      const hb = b.estimate?.remainingHours;
+      if (ha === undefined || hb === undefined) {
+        if (ha !== hb) return ha === undefined ? 1 : -1;
+      } else if (ha !== hb) return (ha < hb ? 1 : -1) * dir;
+    }
     return a.project.unit.localeCompare(b.project.unit);
   });
 }

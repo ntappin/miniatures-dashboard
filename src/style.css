@@ -420,3 +420,14 @@ a.tile-go:focus-visible { border-radius: 8px; }
 #up-table th button:focus-visible { outline: 2px solid var(--painted); outline-offset: 2px; }
 /* Wide screens fit the whole table, so the headings can stick to the top of the page. */
 @media (min-width: 60.01rem) { #up-wrap { overflow: visible; } }
+/* Row colour per army: a tint across the row and a solid stripe at the start. */
+#view-unpainted {
+  --army-craftworlds: #0f9bb0; --army-harlequins: #e0489f; --army-drukhari: #7a45c2; --army-agents: #c93a2b;
+  --army-first-born-night-lords: #2f5fd0; --army-heresy-imperial-knights: #e0a800; --army-night-goblins: #5a9e2f;
+  --army-custodes: #d9730d; --army-mystical-mechanicus: #6b7280; --army-votann: #8a6a45;
+}
+#up-table tbody td { background: color-mix(in srgb, var(--army) 22%, var(--panel)); border-bottom-color: var(--panel); }
+#up-table tbody tr:hover td { background: color-mix(in srgb, var(--army) 34%, var(--panel)); }
+#up-table tbody td:first-child { box-shadow: inset 5px 0 0 var(--army); padding-left: 14px; }
+#up-table tbody :is(.rough, .nobase, .range) { color: color-mix(in srgb, var(--fg) 80%, var(--panel)); }
+#up-table tbody .sw { box-shadow: 0 0 0 2px var(--panel); margin-right: .45rem; }

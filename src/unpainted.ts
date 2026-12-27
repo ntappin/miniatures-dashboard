@@ -1,6 +1,6 @@
 import { bandColor, swatch } from "./dashboard";
 import { BANDS, hoursText, totalsFor, type BacklogTime, type UnitTime } from "./lib/backlog-time";
-import { knownState, type StateBand } from "./lib/estimate";
+import { doneShare, knownState, type StateBand } from "./lib/estimate";
 import { fullYearPace, yearVsBacklog } from "./lib/stats";
 import type { Collection } from "./lib/types";
 import { filterUnpainted, sortUnpainted, type UnpaintedFilter, type UnpaintedSort } from "./lib/unpainted";
@@ -8,9 +8,12 @@ import { $, el, fmt, one } from "./ui";
 
 const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
 
+/** Armies with their own row colour in style.css (--army-<slug>). Any other army gets a plain grey. */
+const ARMY_COLORS = ["craftworlds", "harlequins", "drukhari", "agents", "custodes", "mystical-mechanicus", "first-born-night-lords", "heresy-imperial-knights", "night-goblins", "votann"];
+
 /** Filters and sort stay as they were when you leave the page and come back. */
 const filter: UnpaintedFilter = { query: "", army: "", band: "" };
-const sort = { key: "left" as UnpaintedSort, desc: true };
+const sort = { key: "done" as UnpaintedSort, desc: true };
 let shown: BacklogTime | undefined;
 
 /** The #unpainted view: every backlog unit in one table, with its state and hours left. */
@@ -62,6 +65,7 @@ function unitRow(u: UnitTime) {
   const p = u.project;
   const e = u.estimate;
   const tr = el("tr");
+  tr.style.setProperty("--army", u.slug && ARMY_COLORS.includes(u.slug) ? `var(--army-${u.slug})` : "var(--muted)");
 
   const army = el("td", "tl army");
   if (u.slug) {
@@ -86,6 +90,7 @@ function unitRow(u: UnitTime) {
     army,
     state,
     el("td", "tl", u.next),
+    el("td", "done", `${Math.round(doneShare(p.state) * 100)}%`),
     el("td", undefined, fmt(p.models)),
     el("td", undefined, p.pts ? fmt(p.pts) : "—"),
     left,
@@ -113,8 +118,8 @@ export function bindUnpainted() {
     btn.addEventListener("click", () => {
       const key = btn.dataset.sort as UnpaintedSort;
       if (sort.key === key) sort.desc = !sort.desc;
-      // Numbers start biggest first, words and states from the start.
-      else Object.assign(sort, { key, desc: ["models", "pts", "left", "full"].includes(key) });
+      // Numbers start biggest first, progress starts closest to finished, words start at A.
+      else Object.assign(sort, { key, desc: ["state", "next", "done", "models", "pts", "left", "full"].includes(key) });
       drawRows();
     });
   }

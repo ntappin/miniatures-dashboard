@@ -40,6 +40,13 @@ describe("unpainted table", () => {
     expect(names(sortUnpainted(units, "left", false))).toEqual(["raider", "guardians", "wyches", "archon"]);
   });
 
+  it("ranks the closest to finished first, with fewer hours left breaking ties", () => {
+    const primed = units.map((u) => ({ ...u, project: { ...u.project, state: "primed" } }));
+    expect(names(sortUnpainted(units, "done", true))).toEqual(["guardians", "wyches", "archon", "raider"]);
+    // Same state all round: hours left decide, and no estimate goes last.
+    expect(names(sortUnpainted(primed, "done", true))).toEqual(["raider", "guardians", "wyches", "archon"]);
+  });
+
   it("sorts states in the order the work goes", () => {
     expect(names(sortUnpainted(units, "state", false))).toEqual(["raider", "archon", "wyches", "guardians"]);
   });
