@@ -35,7 +35,7 @@
       <section class="strip" aria-label="Totals">
         <div class="group"><div class="glabel">Models</div><div class="tiles t3">
           <div class="tile k-models"><div class="l"><i class="sw"></i>Painted</div><div class="v" id="t-pmodels">—</div></div>
-          <div class="tile k-unpainted"><div class="l"><i class="sw"></i>Unpainted</div><div class="v" id="t-umodels">—</div></div>
+          <a class="tile tile-go k-unpainted" href="#unpainted"><div class="l"><i class="sw"></i>Unpainted</div><div class="v" id="t-umodels">—</div><span class="tile-link">See all</span></a>
           <div class="tile"><div class="l">Total</div><div class="v" id="t-models">—</div></div>
         </div><div class="gbar" id="g-models" aria-hidden="true"></div></div>
         <div class="group"><div class="glabel">Points</div><div class="tiles t4">
@@ -171,6 +171,41 @@
           <p class="note" id="next-note">Each unit sits under the next step its state leads to, biggest jobs first.</p>
           <div class="next-cards" id="next-cards"></div>
           <p class="empty" id="next-cards-empty" hidden>Nothing in the backlog right now.</p>
+        </section>
+      </main>
+
+      <main id="view-unpainted" hidden>
+        <nav class="crumbs"><a href="#dashboard">← Dashboard</a></nav>
+        <section class="card">
+          <div class="ch"><h2>Unpainted models</h2><span class="note" id="up-count" role="status"></span></div>
+          <p class="note" id="up-note"></p>
+          <div class="painted-filters">
+            <label class="sr" for="up-search">Search unpainted units</label>
+            <input id="up-search" type="search" placeholder="Search unit or army" autocomplete="off" />
+            <label class="sr" for="up-army">Army</label>
+            <select id="up-army"></select>
+            <label class="sr" for="up-band">State</label>
+            <select id="up-band"></select>
+          </div>
+          <div class="tw" id="up-wrap">
+            <table id="up-table">
+              <thead><tr>
+                <th aria-sort="none"><button type="button" data-sort="unit">Unit</button></th>
+                <th aria-sort="none" class="tl"><button type="button" data-sort="army">Army</button></th>
+                <th aria-sort="none" class="tl"><button type="button" data-sort="state">State</button></th>
+                <th aria-sort="none" class="tl"><button type="button" data-sort="next">Next step</button></th>
+                <th aria-sort="none"><button type="button" data-sort="done">Done</button></th>
+                <th aria-sort="none"><button type="button" data-sort="models">Models</button></th>
+                <th aria-sort="none"><button type="button" data-sort="pts">Points</button></th>
+                <th aria-sort="none"><button type="button" data-sort="left">Time left</button></th>
+                <th>Range</th>
+                <th aria-sort="none"><button type="button" data-sort="full">Full estimate</button></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty" id="up-empty" hidden></p>
+          <p class="cap">Starts ranked by how far along each unit's state is, then by fewest hours left. Row colours show the army. Time left is painting hours, worked out from each unit's base size and your logged projects, less the work its state says is done. <b>Rough</b> means few logged projects are close to that size. <b>No base yet</b> means there's no base size to work from.</p>
         </section>
       </main>
 

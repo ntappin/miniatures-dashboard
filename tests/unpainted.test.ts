@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { backlogTime } from "../src/lib/backlog-time";
+import { filterUnpainted, sortUnpainted } from "../src/lib/unpainted";
+import type { Army, Project, TimeLog, UnitBase } from "../src/lib/types";
+
+const base: UnitBase = { kind: "round", label: "32mm", widthMm: 32, from: "guide" };
+const army = (name: string): Army => ({ group: "g", army: name, totalPts: 0, paintedPts: 0, unpaintedPts: 0, models: 0, source: "" });
+const unit = (over: Partial<Project>): Project => ({ year: null, faction: "drukhari", unit: "u", state: "", pts: 100, models: 10, base, ...over });
+const logs: TimeLog[] = [{ project: "A", when: "2025", kind: "infantry", models: 10, hours: 2, source: "", year: 2025, base: "32mm" }];
+
+const units = backlogTime(
+  {
+    generatedAt: "2026-06-01T00:00:00Z",
+    origin: "sheet",
+    armies: [army("Drukhari"), army("craftworlds")],
+    projects: [
+      unit({ unit: "wyches", state: "primed", models: 20 }),
+      unit({ unit: "archon", state: "built", models: 2, base: undefined }),
+      unit({ unit: "guardians", faction: "craftworld", state: "inked", models: 10 }),
+      unit({ unit: "raider", models: 1 }),
+      unit({ unit: "old", year: 2025 }),
+    ],
+  },
+  logs,
+  new Date(2026, 5, 1),
+).units;
+const names = (us: typeof units) => us.map((u) => u.project.unit);
+
+describe("unpainted table", () => {
+  it("filters by search, army and state together", () => {
+    const all = { query: "", army: "", band: "" } as const;
+    expect(filterUnpainted(units, all)).toHaveLength(4);
+    expect(names(filterUnpainted(units, { ...all, query: " WYCH " }))).toEqual(["wyches"]);
+    expect(names(filterUnpainted(units, { ...all, query: "craft" }))).toEqual(["guardians"]);
+    expect(names(filterUnpainted(units, { ...all, army: "Drukhari", band: "built-primed" }))).toEqual(["wyches", "archon"]);
+  });
+
+  it("keeps units with no estimate at the bottom in both directions", () => {
+    expect(names(sortUnpainted(units, "left", true))).toEqual(["wyches", "guardians", "raider", "archon"]);
+    expect(names(sortUnpainted(units, "left", false))).toEqual(["raider", "guardians", "wyches", "archon"]);
+  });
+
+  it("ranks the closest to finished first, with fewer hours left breaking ties", () => {
+    const primed = units.map((u) => ({ ...u, project: { ...u.project, state: "primed" } }));
+    expect(names(sortUnpainted(units, "done", true))).toEqual(["guardians", "wyches", "archon", "raider"]);
+    // Same state all round: hours left decide, and no estimate goes last.
+    expect(names(sortUnpainted(primed, "done", true))).toEqual(["raider", "guardians", "wyches", "archon"]);
+  });
+
+  it("sorts states in the order the work goes", () => {
+    expect(names(sortUnpainted(units, "state", false))).toEqual(["raider", "archon", "wyches", "guardians"]);
+  });
+});
