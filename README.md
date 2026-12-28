@@ -96,7 +96,7 @@ Code layout:
 - `src/lib/task-rows.ts`, `src/lib/sheets.ts`: the tasks tab layout, and reading and writing it as the signed-in user
 - `src/auth.ts`: Google sign-in
 - `src/lib/worklog.ts`: work log entries, units still being worked on, latest step per unit
-- `src/unpainted.ts`, `src/lib/unpainted.ts`: the unpainted models table (`#unpainted`), opened from the Unpainted tile
+- `src/unpainted.ts`, `src/lib/unpainted.ts`: the unpainted models page (`#unpainted`): totals, charts by army and stage, and the table, opened from the Unpainted tile
 - `src/main.ts`, `src/dashboard.ts`, `src/army.ts`, `src/workbench.ts`: the dashboard, army pages, workbench and log work flow
 - `scripts/sync-sheet.ts`: reads the sheet with the service account and writes the public data files
 

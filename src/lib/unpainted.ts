@@ -1,4 +1,4 @@
-import type { UnitTime } from "./backlog-time";
+import { BANDS, type UnitTime } from "./backlog-time";
 import { doneShare, type StateBand } from "./estimate";
 
 export type UnpaintedSort = "unit" | "army" | "state" | "next" | "done" | "models" | "pts" | "left" | "full";
@@ -21,6 +21,44 @@ export function filterUnpainted(units: UnitTime[], f: UnpaintedFilter): UnitTime
       (!f.band || u.band === f.band) &&
       (!q || `${u.project.unit} ${u.armyName}`.toLowerCase().includes(q)),
   );
+}
+
+/** One bar in the charts above the table: an army or a stage, with models and points split by stage. */
+export interface UnpaintedGroup {
+  /** The army's name or the state band: what the table filters by when the bar is clicked. */
+  key: string;
+  label: string;
+  slug?: string;
+  units: number;
+  models: number;
+  pts: number;
+  byBand: Record<StateBand, { units: number; models: number; pts: number }>;
+}
+
+/** Adds up one group of units, in total and per stage. */
+export function groupUnpainted(units: UnitTime[], key: string, label: string): UnpaintedGroup {
+  const byBand = Object.fromEntries(BANDS.map((b) => [b.band, { units: 0, models: 0, pts: 0 }])) as UnpaintedGroup["byBand"];
+  const g: UnpaintedGroup = { key, label, slug: units[0]?.slug, units: 0, models: 0, pts: 0, byBand };
+  for (const u of units) {
+    for (const t of [g, byBand[u.band]]) {
+      t.units++;
+      t.models += u.project.models;
+      t.pts += u.project.pts;
+    }
+  }
+  return g;
+}
+
+/** Backlog per army, most models first. */
+export function unpaintedByArmy(units: UnitTime[]): UnpaintedGroup[] {
+  return [...new Set(units.map((u) => u.armyName))]
+    .map((name) => groupUnpainted(units.filter((u) => u.armyName === name), name, name))
+    .sort((a, b) => b.models - a.models || b.pts - a.pts || a.label.localeCompare(b.label));
+}
+
+/** Backlog per stage, in the order the work goes. Stages with nothing in them stay in. */
+export function unpaintedByStage(units: UnitTime[]): UnpaintedGroup[] {
+  return BANDS.map((b) => groupUnpainted(units.filter((u) => u.band === b.band), b.band, b.label));
 }
 
 /** The value a column sorts by. undefined means "no estimate", which always sorts last. */

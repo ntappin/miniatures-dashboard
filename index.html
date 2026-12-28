@@ -176,6 +176,25 @@
 
       <main id="view-unpainted" hidden>
         <nav class="crumbs"><a href="#dashboard">← Dashboard</a></nav>
+        <section class="up-totals" id="up-totals" aria-label="Unpainted totals">
+          <div class="tile"><div class="l">Unpainted models</div><div class="v" id="up-models">—</div><div class="sub" id="up-models-sub"></div><div class="gbar" id="up-models-bar" aria-hidden="true"></div></div>
+          <div class="tile"><div class="l">Unpainted points</div><div class="v" id="up-pts">—</div><div class="sub" id="up-pts-sub"></div><div class="gbar" id="up-pts-bar" aria-hidden="true"></div></div>
+          <div class="tile"><div class="l">Units</div><div class="v" id="up-units">—</div><div class="sub" id="up-units-sub"></div></div>
+          <div class="tile"><div class="l">Time left</div><div class="v" id="up-hours">—</div><div class="sub" id="up-hours-sub"></div></div>
+        </section>
+        <div class="grid">
+          <section class="card" id="up-army-card">
+            <h2>By army</h2>
+            <p class="note">Click an army to filter the table below.</p>
+            <div class="legend" id="up-key"></div>
+            <div class="up-chart" id="up-by-army"></div>
+          </section>
+          <section class="card" id="up-stage-card">
+            <h2>By stage</h2>
+            <p class="note">The whole backlog by how far along it is. Click a stage to filter the table below.</p>
+            <div class="up-chart" id="up-by-stage"></div>
+          </section>
+        </div>
         <section class="card">
           <div class="ch"><h2>Unpainted models</h2><span class="note" id="up-count" role="status"></span></div>
           <p class="note" id="up-note"></p>

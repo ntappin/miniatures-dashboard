@@ -1,10 +1,19 @@
 import { bandColor, swatch } from "./dashboard";
 import { BANDS, hoursText, totalsFor, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { doneShare, knownState, type StateBand } from "./lib/estimate";
-import { fullYearPace, yearVsBacklog } from "./lib/stats";
+import { collectionTotals, fullYearPace, yearVsBacklog } from "./lib/stats";
 import type { Collection } from "./lib/types";
-import { filterUnpainted, sortUnpainted, type UnpaintedFilter, type UnpaintedSort } from "./lib/unpainted";
-import { $, el, fmt, one } from "./ui";
+import {
+  filterUnpainted,
+  groupUnpainted,
+  sortUnpainted,
+  unpaintedByArmy,
+  unpaintedByStage,
+  type UnpaintedFilter,
+  type UnpaintedGroup,
+  type UnpaintedSort,
+} from "./lib/unpainted";
+import { $, el, fmt, one, tooltip, type Measure } from "./ui";
 
 const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
 
@@ -15,6 +24,9 @@ const ARMY_COLORS = ["craftworlds", "harlequins", "drukhari", "agents", "custode
 const filter: UnpaintedFilter = { query: "", army: "", band: "" };
 const sort = { key: "done" as UnpaintedSort, desc: true };
 let shown: BacklogTime | undefined;
+let tips: Record<"totals" | "army" | "stage", ReturnType<typeof tooltip>>;
+
+const armyColor = (slug?: string) => (slug && ARMY_COLORS.includes(slug) ? `var(--army-${slug})` : "var(--muted)");
 
 /** The #unpainted view: every backlog unit in one table, with its state and hours left. */
 export function renderUnpainted(data: Collection, bt: BacklogTime) {
@@ -26,10 +38,9 @@ export function renderUnpainted(data: Collection, bt: BacklogTime) {
   const doneModels = yearVsBacklog(data.projects, year).reduce((n, r) => n + r.doneModels, 0);
   const pace = fullYearPace(doneModels, asOf);
   $("up-note").textContent =
-    `${plural(t.models, "model")} in ${plural(t.units, "unit")}.` +
-    (t.estimated ? ` About ${hoursText(t.remaining)} h left (range ${hoursText(t.remainingLow)}–${hoursText(t.remainingHigh)} h).` : "") +
-    (pace && t.models ? ` At your ${year} pace of about ${fmt(Math.round(pace))} models a year, that's ${one(t.models / pace)} years.` : "") +
+    (pace && t.models ? `At your ${year} pace of about ${fmt(Math.round(pace))} models a year, the backlog takes ${one(t.models / pace)} years.` : "") +
     (t.noBase ? ` The hours leave out ${plural(t.noBase, "unit")} with no base size yet.` : "");
+  drawTotals(data, bt);
 
   const army = $("up-army") as HTMLSelectElement;
   const names = [...new Set(bt.units.map((u) => u.armyName))].sort((a, b) => a.localeCompare(b));
@@ -44,8 +55,101 @@ export function renderUnpainted(data: Collection, bt: BacklogTime) {
   drawRows();
 }
 
+/** The big numbers, with the whole backlog split by stage under models and points. */
+function drawTotals(data: Collection, bt: BacklogTime) {
+  const t = bt.totals;
+  const owned = collectionTotals(data.armies);
+  const all = groupUnpainted(bt.units, "", "Whole backlog");
+  $("up-models").textContent = fmt(t.models);
+  $("up-models-sub").textContent = `of ${fmt(owned.models)} in the collection`;
+  $("up-pts").textContent = fmt(t.pts);
+  $("up-pts-sub").textContent = `of ${fmt(owned.totalPts)} in the collection`;
+  $("up-units").textContent = fmt(t.units);
+  const armies = new Set(bt.units.map((u) => u.armyName)).size;
+  $("up-units-sub").textContent = `in ${fmt(armies)} ${armies === 1 ? "army" : "armies"}`;
+  $("up-hours").replaceChildren(document.createTextNode(t.estimated ? hoursText(t.remaining) : "—"), ...(t.estimated ? [el("small", undefined, " h")] : []));
+  $("up-hours-sub").textContent = t.estimated ? `range ${hoursText(t.remainingLow)}–${hoursText(t.remainingHigh)} h` : "no base sizes yet";
+
+  for (const [id, m] of [["up-models-bar", "models"], ["up-pts-bar", "pts"]] as [string, Measure][]) {
+    const bar = $(id);
+    bar.replaceChildren(...stageParts(all, m));
+    bar.onmousemove = (e) => tips.totals.show(e, `Whole backlog, ${m === "pts" ? "points" : "models"} by stage`, stageLines(all, (x) => `${fmt(x[m])} ${m}`));
+    bar.onmouseleave = () => tips.totals.hide();
+  }
+}
+
+/** Coloured parts of one bar, one per stage that has anything in it. */
+function stageParts(g: UnpaintedGroup, m: Measure) {
+  return BANDS.filter((b) => g.byBand[b.band][m] > 0).map((b) => {
+    const s = el("span");
+    s.style.background = bandColor(b.band);
+    s.style.flex = `${g.byBand[b.band][m]} 0 0`;
+    return s;
+  });
+}
+
+const stageLines = (g: UnpaintedGroup, text: (x: { models: number; pts: number }) => string) =>
+  BANDS.filter((b) => g.byBand[b.band].units > 0).map((b) => [bandColor(b.band), `${b.label}: ${text(g.byBand[b.band])}`] as [string, string]);
+
+/**
+ * One chart: a row per army or stage, with models and points side by side.
+ * Each measure has its own scale. Clicking a row filters the table by it,
+ * and clicking it again clears that filter.
+ */
+function drawChart(id: string, groups: UnpaintedGroup[], picked: string, tip: ReturnType<typeof tooltip>, dot: (g: UnpaintedGroup) => string, pick: (key: string) => void) {
+  const max = { models: Math.max(1, ...groups.map((g) => g.models)), pts: Math.max(1, ...groups.map((g) => g.pts)) };
+  const head = el("div", "up-row up-head");
+  head.setAttribute("aria-hidden", "true");
+  head.append(el("span"), el("span", undefined, "Models"), el("span", undefined, "Points"));
+  const rows = groups.map((g) => {
+    const row = el("button", "up-row" + (picked && picked !== g.key ? " dim" : ""));
+    row.type = "button";
+    row.disabled = !g.units;
+    row.setAttribute("aria-pressed", String(picked === g.key));
+    row.setAttribute("aria-label", `${g.label}: ${plural(g.models, "model")}, ${fmt(g.pts)} points. Filter the table`);
+    const name = el("span", "n");
+    name.append(swatch(dot(g)), document.createTextNode(g.label));
+    row.append(name);
+    for (const m of ["models", "pts"] as Measure[]) {
+      const track = el("span", "track");
+      const fill = el("span", "fill");
+      // Leaves room for the number after the longest bar.
+      fill.style.width = `calc((100% - 3.6rem) * ${g[m] / max[m]})`;
+      fill.append(...stageParts(g, m));
+      track.append(fill, el("b", "num", fmt(g[m])));
+      row.append(track);
+    }
+    row.addEventListener("mousemove", (e) =>
+      tip.show(e, `${g.label} · ${plural(g.units, "unit")}`, stageLines(g, (x) => `${plural(x.models, "model")} · ${fmt(x.pts)} pts`)),
+    );
+    row.addEventListener("mouseleave", () => tip.hide());
+    row.addEventListener("click", () => {
+      pick(picked === g.key ? "" : g.key);
+      // The rows were just redrawn, so put keyboard focus back where it was.
+      [...$(id).querySelectorAll("button")][groups.indexOf(g)]?.focus({ preventScroll: true });
+    });
+    return row;
+  });
+  $(id).replaceChildren(...(shown?.units.length ? [head, ...rows] : [el("div", "empty", "Nothing in the backlog right now.")]));
+}
+
+function drawCharts() {
+  if (!shown) return;
+  drawChart("up-by-army", unpaintedByArmy(shown.units), filter.army, tips.army, (g) => armyColor(g.slug), (key) => {
+    filter.army = key;
+    ($("up-army") as HTMLSelectElement).value = key;
+    drawRows();
+  });
+  drawChart("up-by-stage", unpaintedByStage(shown.units), filter.band, tips.stage, (g) => bandColor(g.key as StateBand), (key) => {
+    filter.band = key as StateBand | "";
+    ($("up-band") as HTMLSelectElement).value = key;
+    drawRows();
+  });
+}
+
 function drawRows() {
   if (!shown) return;
+  drawCharts();
   const rows = sortUnpainted(filterUnpainted(shown.units, filter), sort.key, sort.desc);
   const t = totalsFor(rows);
   $("up-count").textContent =
@@ -65,7 +169,7 @@ function unitRow(u: UnitTime) {
   const p = u.project;
   const e = u.estimate;
   const tr = el("tr");
-  tr.style.setProperty("--army", u.slug && ARMY_COLORS.includes(u.slug) ? `var(--army-${u.slug})` : "var(--muted)");
+  tr.style.setProperty("--army", armyColor(u.slug));
 
   const army = el("td", "tl army");
   if (u.slug) {
@@ -102,6 +206,14 @@ function unitRow(u: UnitTime) {
 
 /** Wires the filters and column headings. Call once. */
 export function bindUnpainted() {
+  tips = { totals: tooltip($("up-totals")), army: tooltip($("up-army-card")), stage: tooltip($("up-stage-card")) };
+  $("up-key").replaceChildren(
+    ...BANDS.map((b) => {
+      const s = el("span");
+      s.append(swatch(bandColor(b.band)), document.createTextNode(b.label));
+      return s;
+    }),
+  );
   $("up-search").addEventListener("input", (e) => {
     filter.query = (e.target as HTMLInputElement).value;
     drawRows();

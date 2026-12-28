@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backlogTime } from "../src/lib/backlog-time";
-import { filterUnpainted, sortUnpainted } from "../src/lib/unpainted";
+import { filterUnpainted, sortUnpainted, unpaintedByArmy, unpaintedByStage } from "../src/lib/unpainted";
 import type { Army, Project, TimeLog, UnitBase } from "../src/lib/types";
 
 const base: UnitBase = { kind: "round", label: "32mm", widthMm: 32, from: "guide" };
@@ -25,6 +25,22 @@ const units = backlogTime(
   new Date(2026, 5, 1),
 ).units;
 const names = (us: typeof units) => us.map((u) => u.project.unit);
+
+describe("unpainted charts", () => {
+  it("adds up models and points per army, most models first", () => {
+    const rows = unpaintedByArmy(units);
+    expect(rows.map((g) => [g.label, g.units, g.models, g.pts])).toEqual([["Drukhari", 3, 23, 300], ["craftworlds", 1, 10, 100]]);
+    expect(rows[0].byBand["built-primed"]).toEqual({ units: 2, models: 22, pts: 200 });
+  });
+
+  it("lists every stage in work order, and both charts add up to the whole backlog", () => {
+    const stages = unpaintedByStage(units);
+    expect(stages.map((g) => [g.key, g.models])).toEqual([["not-started", 1], ["built-primed", 22], ["airbrushed-basecoated", 0], ["detailing", 10], ["painted", 0]]);
+    const total = (gs: { models: number; pts: number }[]) => [gs.reduce((n, g) => n + g.models, 0), gs.reduce((n, g) => n + g.pts, 0)];
+    expect(total(stages)).toEqual([33, 400]);
+    expect(total(unpaintedByArmy(units))).toEqual([33, 400]);
+  });
+});
 
 describe("unpainted table", () => {
   it("filters by search, army and state together", () => {
