@@ -12,7 +12,7 @@ export const BANDS: { band: StateBand; label: string }[] = [
 ];
 
 /** The order next steps come in, so ties sort the way the work goes. */
-const STEP_ORDER = ["Build", "Prime", "Airbrush", "Paint armour / base coat", "Ink", "Detail", "Finish"];
+export const STEP_ORDER = ["Build", "Prime", "Airbrush", "Paint armour / base coat", "Ink", "Detail", "Finish"];
 
 export type BandHours = Record<StateBand, number>;
 const noHours = (): BandHours => ({ "not-started": 0, "built-primed": 0, "airbrushed-basecoated": 0, detailing: 0, painted: 0 });

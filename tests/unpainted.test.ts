@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { backlogTime } from "../src/lib/backlog-time";
-import { filterUnpainted, sortUnpainted, unpaintedByArmy, unpaintedByStage } from "../src/lib/unpainted";
+import { backlogTime, STEP_ORDER } from "../src/lib/backlog-time";
+import { filterUnpainted, sortUnpainted, STEP_LABELS, stepChecks, unpaintedByArmy, unpaintedByStage } from "../src/lib/unpainted";
 import type { Army, Project, TimeLog, UnitBase } from "../src/lib/types";
 
 const base: UnitBase = { kind: "round", label: "32mm", widthMm: 32, from: "guide" };
@@ -39,6 +39,16 @@ describe("unpainted charts", () => {
     const total = (gs: { models: number; pts: number }[]) => [gs.reduce((n, g) => n + g.models, 0), gs.reduce((n, g) => n + g.pts, 0)];
     expect(total(stages)).toEqual([33, 400]);
     expect(total(unpaintedByArmy(units))).toEqual([33, 400]);
+  });
+});
+
+describe("step checklist", () => {
+  it("ticks every step before the next one", () => {
+    const by = (name: string) => stepChecks(units.find((u) => u.project.unit === name)!);
+    expect(STEP_LABELS).toHaveLength(STEP_ORDER.length);
+    expect(by("raider")).toEqual(["next", "todo", "todo", "todo", "todo", "todo", "todo"]);
+    expect(by("wyches")).toEqual(["done", "done", "next", "todo", "todo", "todo", "todo"]);
+    expect(by("guardians")).toEqual(["done", "done", "done", "done", "done", "next", "todo"]);
   });
 });
 

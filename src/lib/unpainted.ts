@@ -1,4 +1,4 @@
-import { BANDS, type UnitTime } from "./backlog-time";
+import { BANDS, STEP_ORDER, type UnitTime } from "./backlog-time";
 import { doneShare, type StateBand } from "./estimate";
 
 export type UnpaintedSort = "unit" | "army" | "state" | "next" | "done" | "models" | "pts" | "left" | "full";
@@ -21,6 +21,15 @@ export function filterUnpainted(units: UnitTime[], f: UnpaintedFilter): UnitTime
       (!f.band || u.band === f.band) &&
       (!q || `${u.project.unit} ${u.armyName}`.toLowerCase().includes(q)),
   );
+}
+
+/** The checklist columns in the table: what each step is called once it's done, in STEP_ORDER. */
+export const STEP_LABELS = ["Built", "Primed", "Airbrushed", "Base coated", "Inked", "Detailed", "Finished"];
+
+/** Where each step stands for a unit: everything before its next step is done. */
+export function stepChecks(u: UnitTime): ("done" | "next" | "todo")[] {
+  const at = STEP_ORDER.indexOf(u.next);
+  return STEP_ORDER.map((_, i) => (i < at ? "done" : i === at ? "next" : "todo"));
 }
 
 /** One bar in the charts above the table: an army or a stage, with models and points split by stage. */

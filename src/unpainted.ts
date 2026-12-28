@@ -7,13 +7,15 @@ import {
   filterUnpainted,
   groupUnpainted,
   sortUnpainted,
+  STEP_LABELS,
+  stepChecks,
   unpaintedByArmy,
   unpaintedByStage,
   type UnpaintedFilter,
   type UnpaintedGroup,
   type UnpaintedSort,
 } from "./lib/unpainted";
-import { $, el, fmt, one, tooltip, type Measure } from "./ui";
+import { $, el, fmt, one, pct, tooltip, type Measure } from "./ui";
 
 const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
 
@@ -60,10 +62,18 @@ function drawTotals(data: Collection, bt: BacklogTime) {
   const t = bt.totals;
   const owned = collectionTotals(data.armies);
   const all = groupUnpainted(bt.units, "", "Whole backlog");
+  // The whole collection, with the same painted figures as the dashboard tiles.
+  const paintedModels = owned.models - Math.min(owned.models, t.models);
+  $("up-all-models").textContent = fmt(owned.models);
+  $("up-all-pts").textContent = fmt(owned.totalPts);
+  $("up-done-models").textContent = pct(owned.models ? paintedModels / owned.models : 0);
+  $("up-done-models-sub").textContent = `${fmt(paintedModels)} models painted`;
+  $("up-done-pts").textContent = pct(owned.paintedShare);
+  $("up-done-pts-sub").textContent = `${fmt(owned.paintedPts)} points painted`;
+  $("up-done-models-bar").style.width = `${owned.models ? (paintedModels / owned.models) * 100 : 0}%`;
+  $("up-done-pts-bar").style.width = `${owned.paintedShare * 100}%`;
   $("up-models").textContent = fmt(t.models);
-  $("up-models-sub").textContent = `of ${fmt(owned.models)} in the collection`;
   $("up-pts").textContent = fmt(t.pts);
-  $("up-pts-sub").textContent = `of ${fmt(owned.totalPts)} in the collection`;
   $("up-units").textContent = fmt(t.units);
   const armies = new Set(bt.units.map((u) => u.armyName)).size;
   $("up-units-sub").textContent = `in ${fmt(armies)} ${armies === 1 ? "army" : "armies"}`;
@@ -179,7 +189,7 @@ function unitRow(u: UnitTime) {
   } else army.textContent = u.armyName;
 
   // The state as typed on the sheet. Blank and unknown states count as not started.
-  const state = el("td", "tl");
+  const state = el("td", "tl state");
   state.append(swatch(bandColor(u.band)), document.createTextNode(p.state || "not started"));
   if (!knownState(p.state)) state.append(el("span", "rough", "unknown, counts as not started"));
 
@@ -192,11 +202,15 @@ function unitRow(u: UnitTime) {
   tr.append(
     el("td", "unit", p.unit),
     army,
-    state,
-    el("td", "tl", u.next),
-    el("td", "done", `${Math.round(doneShare(p.state) * 100)}%`),
     el("td", undefined, fmt(p.models)),
     el("td", undefined, p.pts ? fmt(p.pts) : "—"),
+    state,
+    ...stepChecks(u).map((c, i) => {
+      const td = el("td", `step ${c}`, c === "done" ? "✓" : c === "next" ? "Next" : "✗");
+      td.title = `${STEP_LABELS[i]}: ${c === "done" ? "done" : c === "next" ? "up next" : "not yet"}`;
+      return td;
+    }),
+    el("td", "done", `${Math.round(doneShare(p.state) * 100)}%`),
     left,
     el("td", "range", e ? `${hoursText(e.remainingLow)}–${hoursText(e.remainingHigh)} h` : "—"),
     el("td", undefined, e ? `${hoursText(e.fullHours)} h` : "—"),

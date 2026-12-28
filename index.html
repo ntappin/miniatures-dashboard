@@ -176,9 +176,15 @@
 
       <main id="view-unpainted" hidden>
         <nav class="crumbs"><a href="#dashboard">← Dashboard</a></nav>
-        <section class="up-totals" id="up-totals" aria-label="Unpainted totals">
-          <div class="tile"><div class="l">Unpainted models</div><div class="v" id="up-models">—</div><div class="sub" id="up-models-sub"></div><div class="gbar" id="up-models-bar" aria-hidden="true"></div></div>
-          <div class="tile"><div class="l">Unpainted points</div><div class="v" id="up-pts">—</div><div class="sub" id="up-pts-sub"></div><div class="gbar" id="up-pts-bar" aria-hidden="true"></div></div>
+        <section class="up-totals" aria-label="Whole collection">
+          <div class="tile"><div class="l">Total points</div><div class="v" id="up-all-pts">—</div></div>
+          <div class="tile"><div class="l">Total models</div><div class="v" id="up-all-models">—</div></div>
+          <div class="tile"><div class="l">Points complete</div><div class="v" id="up-done-pts">—</div><div class="sub" id="up-done-pts-sub"></div><div class="up-meter" aria-hidden="true"><span id="up-done-pts-bar"></span></div></div>
+          <div class="tile"><div class="l">Models complete</div><div class="v" id="up-done-models">—</div><div class="sub" id="up-done-models-sub"></div><div class="up-meter" aria-hidden="true"><span id="up-done-models-bar"></span></div></div>
+        </section>
+        <section class="up-totals up-left" id="up-totals" aria-label="Still unpainted">
+          <div class="tile"><div class="l">Unpainted models</div><div class="v" id="up-models">—</div><div class="gbar" id="up-models-bar" aria-hidden="true"></div></div>
+          <div class="tile"><div class="l">Unpainted points</div><div class="v" id="up-pts">—</div><div class="gbar" id="up-pts-bar" aria-hidden="true"></div></div>
           <div class="tile"><div class="l">Units</div><div class="v" id="up-units">—</div><div class="sub" id="up-units-sub"></div></div>
           <div class="tile"><div class="l">Time left</div><div class="v" id="up-hours">—</div><div class="sub" id="up-hours-sub"></div></div>
         </section>
@@ -211,11 +217,17 @@
               <thead><tr>
                 <th aria-sort="none"><button type="button" data-sort="unit">Unit</button></th>
                 <th aria-sort="none" class="tl"><button type="button" data-sort="army">Army</button></th>
-                <th aria-sort="none" class="tl"><button type="button" data-sort="state">State</button></th>
-                <th aria-sort="none" class="tl"><button type="button" data-sort="next">Next step</button></th>
-                <th aria-sort="none"><button type="button" data-sort="done">Done</button></th>
                 <th aria-sort="none"><button type="button" data-sort="models">Models</button></th>
                 <th aria-sort="none"><button type="button" data-sort="pts">Points</button></th>
+                <th aria-sort="none" class="tl"><button type="button" data-sort="state">State</button></th>
+                <th class="step">Built</th>
+                <th class="step">Primed</th>
+                <th class="step">Airbrushed</th>
+                <th class="step">Base coated</th>
+                <th class="step">Inked</th>
+                <th class="step">Detailed</th>
+                <th class="step">Finished</th>
+                <th aria-sort="none"><button type="button" data-sort="done">Done</button></th>
                 <th aria-sort="none"><button type="button" data-sort="left">Time left</button></th>
                 <th>Range</th>
                 <th aria-sort="none"><button type="button" data-sort="full">Full estimate</button></th>
@@ -224,7 +236,7 @@
             </table>
           </div>
           <p class="empty" id="up-empty" hidden></p>
-          <p class="cap">Starts ranked by how far along each unit's state is, then by fewest hours left. Row colours show the army. Time left is painting hours, worked out from each unit's base size and your logged projects, less the work its state says is done. <b>Rough</b> means few logged projects are close to that size. <b>No base yet</b> means there's no base size to work from.</p>
+          <p class="cap">Starts ranked by how far along each unit's state is, then by fewest hours left. Row colours show the army. Ticks come from the state on the in progress tab, and "Next" marks the step to do now. Time left is painting hours, worked out from each unit's base size and your logged projects, less the work its state says is done. <b>Rough</b> means few logged projects are close to that size. <b>No base yet</b> means there's no base size to work from.</p>
         </section>
       </main>
 
