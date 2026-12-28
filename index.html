@@ -13,7 +13,7 @@
     <div class="wrap">
       <header class="head">
         <h1>Miniatures collection</h1>
-        <p><b id="k-share">—</b> of points painted. Biggest unpainted pile: <b id="k-pile">—</b>.</p>
+        <p id="head-note"><b id="k-share">—</b> of points painted. Biggest unpainted pile: <b id="k-pile">—</b>.</p>
         <span class="asof" id="asof"></span>
       </header>
       <div class="savebar">
@@ -176,16 +176,10 @@
 
       <main id="view-unpainted" hidden>
         <nav class="crumbs"><a href="#dashboard">← Dashboard</a></nav>
-        <section class="up-totals" aria-label="Whole collection">
-          <div class="tile"><div class="l">Total points</div><div class="v" id="up-all-pts">—</div></div>
-          <div class="tile"><div class="l">Total models</div><div class="v" id="up-all-models">—</div></div>
-          <div class="tile"><div class="l">Points complete</div><div class="v" id="up-done-pts">—</div><div class="sub" id="up-done-pts-sub"></div><div class="up-meter" aria-hidden="true"><span id="up-done-pts-bar"></span></div></div>
-          <div class="tile"><div class="l">Models complete</div><div class="v" id="up-done-models">—</div><div class="sub" id="up-done-models-sub"></div><div class="up-meter" aria-hidden="true"><span id="up-done-models-bar"></span></div></div>
-        </section>
-        <section class="up-totals up-left" id="up-totals" aria-label="Still unpainted">
-          <div class="tile"><div class="l">Unpainted models</div><div class="v" id="up-models">—</div><div class="gbar" id="up-models-bar" aria-hidden="true"></div></div>
-          <div class="tile"><div class="l">Unpainted points</div><div class="v" id="up-pts">—</div><div class="gbar" id="up-pts-bar" aria-hidden="true"></div></div>
-          <div class="tile"><div class="l">Units</div><div class="v" id="up-units">—</div><div class="sub" id="up-units-sub"></div></div>
+        <section class="up-totals" id="up-totals" aria-label="Backlog totals">
+          <div class="tile"><div class="l">Backlog models</div><div class="v" id="up-models">—</div><div class="gbar" id="up-models-bar" aria-hidden="true"></div></div>
+          <div class="tile"><div class="l">Backlog points</div><div class="v" id="up-pts">—</div><div class="gbar" id="up-pts-bar" aria-hidden="true"></div></div>
+          <div class="tile"><div class="l">Backlog units</div><div class="v" id="up-units">—</div><div class="sub" id="up-units-sub"></div></div>
           <div class="tile"><div class="l">Time left</div><div class="v" id="up-hours">—</div><div class="sub" id="up-hours-sub"></div></div>
         </section>
         <div class="grid">

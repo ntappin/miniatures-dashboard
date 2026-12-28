@@ -39,6 +39,8 @@ function route() {
   $("view-dashboard").dataset.top = hash === "#gunpla" ? "gunpla" : "warhammer";
 
   for (const v of ["dashboard", "work", "log", "army", "state", "unpainted"] as View[]) $(`view-${v}`).hidden = v !== view;
+  // The header line is about the whole collection, and this page is only the backlog.
+  $("head-note").hidden = view === "unpainted";
   $("nav-work").classList.toggle("on", view === "work" || view === "log");
   $("nav-dash").classList.toggle("on", view === "dashboard" || view === "state" || view === "unpainted");
   $("nav-dash").setAttribute("href", "#dashboard");

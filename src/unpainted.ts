@@ -1,7 +1,7 @@
 import { bandColor, swatch } from "./dashboard";
 import { BANDS, hoursText, totalsFor, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { doneShare, knownState, type StateBand } from "./lib/estimate";
-import { collectionTotals, fullYearPace, yearVsBacklog } from "./lib/stats";
+import { fullYearPace, yearVsBacklog } from "./lib/stats";
 import type { Collection } from "./lib/types";
 import {
   filterUnpainted,
@@ -15,7 +15,7 @@ import {
   type UnpaintedGroup,
   type UnpaintedSort,
 } from "./lib/unpainted";
-import { $, el, fmt, one, pct, tooltip, type Measure } from "./ui";
+import { $, el, fmt, one, tooltip, type Measure } from "./ui";
 
 const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
 
@@ -42,7 +42,7 @@ export function renderUnpainted(data: Collection, bt: BacklogTime) {
   $("up-note").textContent =
     (pace && t.models ? `At your ${year} pace of about ${fmt(Math.round(pace))} models a year, the backlog takes ${one(t.models / pace)} years.` : "") +
     (t.noBase ? ` The hours leave out ${plural(t.noBase, "unit")} with no base size yet.` : "");
-  drawTotals(data, bt);
+  drawTotals(bt);
 
   const army = $("up-army") as HTMLSelectElement;
   const names = [...new Set(bt.units.map((u) => u.armyName))].sort((a, b) => a.localeCompare(b));
@@ -58,20 +58,9 @@ export function renderUnpainted(data: Collection, bt: BacklogTime) {
 }
 
 /** The big numbers, with the whole backlog split by stage under models and points. */
-function drawTotals(data: Collection, bt: BacklogTime) {
+function drawTotals(bt: BacklogTime) {
   const t = bt.totals;
-  const owned = collectionTotals(data.armies);
   const all = groupUnpainted(bt.units, "", "Whole backlog");
-  // The whole collection, with the same painted figures as the dashboard tiles.
-  const paintedModels = owned.models - Math.min(owned.models, t.models);
-  $("up-all-models").textContent = fmt(owned.models);
-  $("up-all-pts").textContent = fmt(owned.totalPts);
-  $("up-done-models").textContent = pct(owned.models ? paintedModels / owned.models : 0);
-  $("up-done-models-sub").textContent = `${fmt(paintedModels)} models painted`;
-  $("up-done-pts").textContent = pct(owned.paintedShare);
-  $("up-done-pts-sub").textContent = `${fmt(owned.paintedPts)} points painted`;
-  $("up-done-models-bar").style.width = `${owned.models ? (paintedModels / owned.models) * 100 : 0}%`;
-  $("up-done-pts-bar").style.width = `${owned.paintedShare * 100}%`;
   $("up-models").textContent = fmt(t.models);
   $("up-pts").textContent = fmt(t.pts);
   $("up-units").textContent = fmt(t.units);
