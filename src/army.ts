@@ -3,6 +3,7 @@ import { hoursText, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { nextStep } from "./lib/estimate";
 import { filterPainted, sortPainted, type PaintedSort } from "./lib/painted";
 import { newTask, removeTask, sortTasks, toggleTask, type Task } from "./lib/tasks";
+import { torontoDate } from "./lib/stats";
 import type { Army, Collection, PaintedUnit, Project } from "./lib/types";
 import type { Store } from "./store";
 import { $, el, fmt, one, pct } from "./ui";
@@ -62,7 +63,7 @@ export function renderArmy(army: Army, data: Collection, store: Store, bt: Backl
   }
   const rowId = (u: Project) => data.projects.indexOf(u);
   if (sizeOpen && !sizeOpen.startsWith(slug + "|")) sizeOpen = undefined;
-  const year = new Date(data.generatedAt).getUTCFullYear();
+  const year = torontoDate(data.generatedAt).getUTCFullYear();
   const units = orderUnits(projectsForArmy(army, data.projects, data.armies), year);
   const backlog = units.filter((u) => u.year === null);
 

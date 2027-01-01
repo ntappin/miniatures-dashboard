@@ -105,11 +105,26 @@ export function fillYears(years: YearOutput[], thisYear: number): YearOutput[] {
   return out;
 }
 
+/**
+ * The sync time as a Toronto calendar date, held in the UTC fields, so the
+ * year changes at midnight in Toronto rather than at 7 pm on December 31.
+ */
+export function torontoDate(iso: string): Date {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Toronto", hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+  }).formatToParts(new Date(iso));
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")));
+}
+
 /** How many recent years the forecast averages over. */
 export const FORECAST_WINDOW = 3;
 
 /**
- * Forecast for the year after `asOf`: the average full-year output of the
+ * Forecast for the next year without any output: the year after `asOf`, or
+ * `asOf`'s own year while nothing is logged in it yet, so a new year keeps its
+ * forecast until the first unit is finished. It's the average full-year output of the
  * last few logged years up to and including this one, with this year scaled
  * up to its full-year pace. Years with nothing logged are skipped rather than
  * counted as zero, since a gap is more likely missing data than no painting.
@@ -122,7 +137,8 @@ export function forecastNextYear(years: YearOutput[], asOf: Date, window = FOREC
     .map((y) => (y.year === thisYear ? { ...y, pts: fullYearPace(y.pts, asOf), models: fullYearPace(y.models, asOf) } : y));
   if (!recent.length) return null;
   const avg = (f: (y: YearOutput) => number) => Math.round(sum(recent, f) / recent.length);
-  return { year: thisYear + 1, pts: avg((y) => y.pts), models: avg((y) => y.models) };
+  const started = years.some((y) => y.year === thisYear);
+  return { year: started ? thisYear + 1 : thisYear, pts: avg((y) => y.pts), models: avg((y) => y.models) };
 }
 
 /** Scales a part-year total up to a full year, from the date the data was read. */
