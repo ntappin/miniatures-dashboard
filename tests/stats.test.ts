@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armyModelSplit, fillYears, forecastNextYear, fullYearPace, hoursPerModel, outputByYear, yearVsBacklog } from "../src/lib/stats";
+import { armyModelSplit, fillYears, forecastNextYear, fullYearPace, hoursPerModel, outputByYear, torontoDate, yearVsBacklog } from "../src/lib/stats";
 import type { Project, TimeLog } from "../src/lib/types";
 
 const p = (year: number | null, faction: string, pts: number, models: number, unit = "u"): Project =>
@@ -19,6 +19,13 @@ describe("outputByYear", () => {
       { year: 2023, pts: 5, models: 2 },
       { year: 2025, pts: 11, models: 2 },
     ]);
+  });
+});
+
+describe("torontoDate", () => {
+  it("changes year at midnight in Toronto, not in UTC", () => {
+    expect(torontoDate("2027-01-01T01:05:34.317Z").toISOString()).toBe("2026-12-31T20:05:34.000Z");
+    expect(torontoDate("2027-01-01T05:00:00Z").getUTCFullYear()).toBe(2027);
   });
 });
 
@@ -61,6 +68,12 @@ describe("forecastNextYear", () => {
   });
   it("uses this year's pace alone when it's the only year", () => {
     expect(forecastNextYear([{ year: 2026, pts: 100, models: 10 }], mid)).toEqual({ year: 2027, pts: 200, models: 20 });
+  });
+  it("keeps forecasting the new year until something is logged in it", () => {
+    const years = [{ year: 2025, pts: 100, models: 10 }, { year: 2026, pts: 300, models: 30 }];
+    const jan = new Date(Date.UTC(2027, 0, 2));
+    expect(forecastNextYear(years, jan)).toEqual({ year: 2027, pts: 200, models: 20 });
+    expect(forecastNextYear([...years, { year: 2027, pts: 1, models: 1 }], jan)?.year).toBe(2028);
   });
   it("returns null with nothing logged", () => {
     expect(forecastNextYear([], mid)).toBeNull();

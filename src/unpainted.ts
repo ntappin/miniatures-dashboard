@@ -1,7 +1,7 @@
 import { bandColor, swatch } from "./dashboard";
 import { BANDS, hoursText, totalsFor, type BacklogTime, type UnitTime } from "./lib/backlog-time";
 import { doneShare, knownState, type StateBand } from "./lib/estimate";
-import { fullYearPace, yearVsBacklog } from "./lib/stats";
+import { fullYearPace, torontoDate, yearVsBacklog } from "./lib/stats";
 import type { Collection } from "./lib/types";
 import {
   filterUnpainted,
@@ -35,7 +35,7 @@ export function renderUnpainted(data: Collection, bt: BacklogTime) {
   shown = bt;
   const t = bt.totals;
 
-  const asOf = new Date(data.generatedAt);
+  const asOf = torontoDate(data.generatedAt);
   const year = asOf.getUTCFullYear();
   const doneModels = yearVsBacklog(data.projects, year).reduce((n, r) => n + r.doneModels, 0);
   const pace = fullYearPace(doneModels, asOf);

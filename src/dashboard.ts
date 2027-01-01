@@ -13,6 +13,7 @@ import {
   hoursPerModel,
   minutesPerModel,
   outputByYear,
+  torontoDate,
   yearVsBacklog,
   type FactionProgress,
 } from "./lib/stats";
@@ -127,7 +128,7 @@ type YearRow = { year: number; pts: number; models: number };
  * (one shared axis, no second y-scale) and labelled with its real value.
  */
 function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
-  const asOf = new Date(data.generatedAt);
+  const asOf = torontoDate(data.generatedAt);
   const thisYear = asOf.getUTCFullYear();
   const box = $("years");
   box.replaceChildren();
@@ -144,8 +145,9 @@ function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
     box.append(el("div", "empty", "No finished years in the data yet."));
     return;
   }
-  const years = fillYears(logged, thisYear);
   const forecast = forecastNextYear(logged, asOf);
+  // A year with nothing logged yet shows as the forecast, not as an empty column too.
+  const years = fillYears(logged, forecast ? forecast.year - 1 : thisYear);
   const pace = (y: YearRow, k: "pts" | "models") => (y.year === thisYear ? Math.round(fullYearPace(y[k], asOf)) : y[k]);
   const top = (k: "pts" | "models") => Math.max(1, ...years.map((y) => pace(y, k)), forecast ? forecast[k] : 0);
   const max = { pts: top("pts"), models: top("models") };
@@ -201,7 +203,9 @@ function drawYears(data: Collection, tip: ReturnType<typeof tooltip>) {
       tip.show(e, `${forecast.year} forecast`, [
         [color.pts, `~${fmt(forecast.pts)} pts`],
         [color.models, `~${fmt(forecast.models)} models`],
-        [null, `Average of ${n === 1 ? `${thisYear}'s pace` : `the last ${n} logged years (${thisYear} at its pace)`}`],
+        [null, forecast.year === thisYear
+          ? `Average of the last ${n === 1 ? "logged year" : `${n} logged years`}`
+          : `Average of ${n === 1 ? `${thisYear}'s pace` : `the last ${n} logged years (${thisYear} at its pace)`}`],
       ]),
     );
     col.addEventListener("mouseleave", () => tip.hide());
@@ -611,7 +615,8 @@ function drawTime(data: Collection, logs: TimeLog[], bt: BacklogTime, tip: Retur
 
 export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: Army) => void, bt: BacklogTime) {
   const asOf = new Date(data.generatedAt);
-  const year = asOf.getUTCFullYear();
+  const today = torontoDate(data.generatedAt);
+  const year = today.getUTCFullYear();
   const dateText = asOf.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
   $("asof").textContent = data.origin === "sheet" ? `Synced from the toy list sheet ${dateText}` : `Saved copy of the toy list sheet, ${dateText}`;
   $("foot").textContent = "Data comes from the toy list Google Sheet and refreshes every 30 minutes.";
@@ -668,8 +673,8 @@ export function renderDashboard(data: Collection, logs: TimeLog[], onArmy: (a: A
   if (backlog.length && done.pts && done.models) pair($("f-ratio"), one(left.pts / done.pts) + "×", "pts", one(left.models / done.models) + "×", "models");
 
   // Pace and backlog
-  const pacePts = Math.round(fullYearPace(done.pts, asOf));
-  const paceModels = Math.round(fullYearPace(done.models, asOf));
+  const pacePts = Math.round(fullYearPace(done.pts, today));
+  const paceModels = Math.round(fullYearPace(done.models, today));
   const pace = $("pace");
   pace.replaceChildren(
     document.createTextNode(`${year} is on pace for `), el("b", undefined, fmt(pacePts)), document.createTextNode(" pts / "),

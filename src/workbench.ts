@@ -1,6 +1,7 @@
 import { taskRow } from "./army";
 import { armySlug } from "./lib/armies";
 import { newTask, sortTasks } from "./lib/tasks";
+import { torontoDate } from "./lib/stats";
 import type { Army, Collection } from "./lib/types";
 import { newSession, recentSessions, suggestTasks, workableUnits, type WorkableUnit } from "./lib/worklog";
 import type { Store } from "./store";
@@ -42,7 +43,7 @@ export interface ArmyWork {
 
 /** Armies with something to work on: in-progress units or open tasks, most models first. */
 export function armiesInProgress(data: Collection, store: Store): ArmyWork[] {
-  const year = new Date(data.generatedAt).getUTCFullYear();
+  const year = torontoDate(data.generatedAt).getUTCFullYear();
   return data.armies
     .map((army) => {
       const slug = armySlug(army.army);
