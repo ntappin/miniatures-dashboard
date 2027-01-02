@@ -40,8 +40,8 @@ describe("tasks", () => {
   });
 
   it("marks done with a date and back to to do without one", () => {
-    const done = toggleTask([a], a.id, new Date("2026-10-16T09:00:00Z"));
-    expect(done[0]).toMatchObject({ status: "done", done: "2026-10-16T09:00:00.000Z" });
+    const done = toggleTask([a], a.id, new Date("2026-10-16T15:00:00Z"));
+    expect(done[0]).toMatchObject({ status: "done", done: "2026-10-16" });
     const undone = toggleTask(done, a.id);
     expect(undone[0].status).toBe("todo");
     expect(undone[0].done).toBeUndefined();
@@ -62,8 +62,8 @@ describe("completeTask", () => {
   it("finishes an open task and leaves a finished one alone", async () => {
     const { completeTask } = await import("../src/lib/tasks");
     const open = newTask("agents", "Prime", undefined, new Date("2026-10-01T00:00:00Z"));
-    const done = completeTask([open], open.id, new Date("2026-10-02T00:00:00Z"));
-    expect(done[0]).toMatchObject({ status: "done", done: "2026-10-02T00:00:00.000Z" });
-    expect(completeTask(done, open.id, new Date("2026-10-09T00:00:00Z"))[0].done).toBe("2026-10-02T00:00:00.000Z");
+    const done = completeTask([open], open.id, new Date("2026-10-02T15:00:00Z"));
+    expect(done[0]).toMatchObject({ status: "done", done: "2026-10-02" });
+    expect(completeTask(done, open.id, new Date("2026-10-09T00:00:00Z"))[0].done).toBe("2026-10-02");
   });
 });

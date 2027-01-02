@@ -18,7 +18,10 @@
       </header>
       <div class="savebar">
         <nav class="tabs edit-only" aria-label="Sections">
-          <a href="#work" id="nav-work">Workbench</a>
+          <a href="#bench" id="nav-bench">Bench</a>
+          <a href="#now" id="nav-now">Right now</a>
+          <a href="#desk" id="nav-desk">Desk</a>
+          <a href="#work" id="nav-work">Armies</a>
           <a href="#" id="nav-dash">Dashboard</a>
         </nav>
         <span class="save-status public" id="save-status" role="status"></span>
@@ -58,6 +61,11 @@
         <div class="glabel" id="fg-label">By faction group</div>
         <div class="fg-cards" id="fg-cards"></div>
         <p class="cap" id="fg-note"></p>
+      </section>
+
+      <section class="card" id="public-progress" hidden>
+        <div class="ch"><h2>What I'm working on</h2><span class="note" id="pp-average"></span></div>
+        <ul class="pp" id="pp-list"></ul>
       </section>
 
       <section class="card nextup" id="next-up" hidden>
@@ -237,10 +245,10 @@
       <main id="view-work" hidden>
         <div class="wb-head">
           <div>
-            <h2 class="army-name">Workbench</h2>
+            <h2 class="army-name">Armies in progress</h2>
             <p class="note" id="wb-total"></p>
           </div>
-          <a class="btn primary big" href="#log" id="wb-log">Log work</a>
+          <a class="btn primary big" href="#bench">Log a session on the Bench</a>
         </div>
         <section class="card" id="wb-in-progress">
           <div class="ch"><h2>In progress</h2></div>
@@ -250,25 +258,12 @@
         </section>
         <div class="wb-cols" id="wb-tasks"></div>
         <p class="empty" id="wb-tasks-empty">Pick an army above to see its upcoming tasks.</p>
-        <section class="card" id="wb-recent-card" hidden>
-          <h2>Recent work</h2>
-          <ul class="wb-recent" id="wb-recent"></ul>
-        </section>
       </main>
 
-      <main id="view-log" hidden>
-        <nav class="crumbs"><a href="#work">← Workbench</a></nav>
-        <section class="card log-card">
-          <ol class="log-steps" id="log-steps"></ol>
-          <h2 class="log-q" id="log-q"></h2>
-          <div class="log-body" id="log-body"></div>
-          <p class="log-error" id="log-error" role="alert"></p>
-          <div class="log-nav">
-            <button type="button" class="btn" id="log-back">Back</button>
-            <button type="button" class="btn primary" id="log-next">Next</button>
-          </div>
-        </section>
-      </main>
+      <!-- Private pages. Empty until the owner signs in: src/plan.ts fills them from the private sheet. -->
+      <main id="view-bench" class="pl" hidden></main>
+      <main id="view-now" class="pl" hidden></main>
+      <main id="view-desk" class="pl" hidden></main>
 
       <main id="view-army" hidden>
         <nav class="crumbs"><a href="#">← All armies</a></nav>

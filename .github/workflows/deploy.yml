@@ -37,6 +37,7 @@ jobs:
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           VITE_SHEET_ID: ${{ vars.SHEET_ID }}
+          VITE_PRIVATE_SHEET_ID: ${{ vars.PRIVATE_SHEET_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -54,7 +54,10 @@ let pending: { resolve: (t: string) => void; reject: (e: Error) => void } | unde
 
 export const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 export const sheetId = import.meta.env.VITE_SHEET_ID as string | undefined;
-export const editingAvailable = !!(clientId && sheetId);
+/** The private plan sheet. Its id isn't a secret: Google only opens it for the account that owns it. */
+export const privateSheetId = (import.meta.env.VITE_PRIVATE_SHEET_ID as string | undefined) || undefined;
+/** Sign-in needs the private sheet, because being able to open it is what proves someone is the owner. */
+export const editingAvailable = !!(clientId && sheetId && privateSheetId);
 
 function loadScript(): Promise<void> {
   if (window.google?.accounts) return Promise.resolve();
@@ -107,8 +110,12 @@ export function currentToken(): string | undefined {
   return token && token.expires > Date.now() ? token.value : undefined;
 }
 
+/** When the current sign-in runs out, in milliseconds since 1970. */
+export const tokenExpires = (): number | undefined => token?.expires;
+
 export function signOut() {
-  if (token) window.google?.accounts.oauth2.revoke(token.value);
+  // Asked directly rather than through Google's script, which isn't loaded after a reload.
+  if (token) void fetch("https://oauth2.googleapis.com/revoke", { method: "POST", mode: "no-cors", body: new URLSearchParams({ token: token.value }) }).catch(() => undefined);
   token = undefined;
   remember();
 }
