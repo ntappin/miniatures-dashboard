@@ -42,7 +42,7 @@ export function taskRow(t: Task, store: Store, armyName?: string): HTMLLIElement
   const meta: string[] = [];
   if (armyName) meta.push(armyName);
   if (t.unit) meta.push(t.unit);
-  if (t.status === "done" && t.done) meta.push("done " + new Date(t.done).toLocaleDateString("en-CA", { month: "short", day: "numeric" }));
+  if (t.status === "done" && t.done) meta.push("done " + new Date(t.done.slice(0, 10) + "T12:00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" }));
   if (meta.length) label.append(el("span", "task-meta", meta.join(" · ")));
   li.append(box, label);
   if (store.canEdit) {

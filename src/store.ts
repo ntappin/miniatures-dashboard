@@ -1,7 +1,8 @@
-import { currentToken, sheetId, signIn } from "./auth";
-import { appendLog, readLog, readTasks, saveTasks, SheetError } from "./lib/sheets";
-import { completeTask, type Task, type TaskChange } from "./lib/tasks";
-import type { LogEntry } from "./lib/worklog";
+import { currentToken, privateSheetId, sheetId, signIn, signOut } from "./auth";
+import { type Plan, type PlanTab, type PublicPlan, type Row } from "./lib/plan";
+import { readPlan, savePlanTab, savePublicRows, upsert } from "./lib/private-sheet";
+import { readTasks, saveTasks, SheetError } from "./lib/sheets";
+import type { Task, TaskChange } from "./lib/tasks";
 
 export type SaveState =
   | { kind: "public" } // signed out: read-only
@@ -12,13 +13,15 @@ export type SaveState =
 type Listener = () => void;
 
 /**
- * Holds tasks and the work log. Signed out it shows the published copies;
- * signed in it reads and writes the sheet.
+ * Holds tasks and the private plan. Signed out it shows the published tasks and
+ * progress; `plan` is undefined, because the site doesn't have it. It only ever
+ * comes from the private sheet, with the owner's own Google token.
  */
 export class Store {
   tasks: Task[] = [];
-  log: LogEntry[] = [];
-  private published = { tasks: [] as Task[], log: [] as LogEntry[] };
+  plan?: Plan;
+  progress: PublicPlan = { projects: [], averages: [] };
+  private published = { tasks: [] as Task[] };
   save: SaveState = { kind: "public" };
   private listeners = new Set<Listener>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -31,47 +34,62 @@ export class Store {
     this.listeners.forEach((fn) => fn());
   }
 
+  private pending = 0;
+
+  /** True only once Google has opened the private sheet for this account, and while its sign-in lasts. */
   get canEdit() {
-    return !!currentToken() && this.save.kind !== "public";
+    return !!currentToken() && !!this.plan;
   }
 
   async load(base: string) {
-    const get = async <T>(file: string): Promise<T[]> => {
+    const get = async <T>(file: string, fallback: T): Promise<T> => {
       try {
         const res = await fetch(`${base}data/${file}`, { cache: "no-store" });
-        return res.ok ? ((await res.json()) as T[]) : [];
+        return res.ok ? ((await res.json()) as T) : fallback;
       } catch {
-        return [];
+        return fallback;
       }
     };
-    [this.published.tasks, this.published.log] = await Promise.all([get<Task>("tasks.json"), get<LogEntry>("worklog.json")]);
+    [this.published.tasks, this.progress] = await Promise.all([get<Task[]>("tasks.json", []), get("progress.json", this.progress)]);
     this.tasks = this.published.tasks;
-    this.log = this.published.log;
     this.emit();
   }
 
-  /** Signs in and switches to the live tasks and work log on the sheet. Returns whether it worked. */
+  /**
+   * Signs in and loads the private plan and live tasks. The plan is read first:
+   * an account that can't open it isn't the owner, so it's signed straight back
+   * out and never gets the editing pages. Returns whether it worked.
+   */
   async startEditing(): Promise<boolean> {
-    if (!sheetId) return false;
+    if (!sheetId || !privateSheetId) return false;
     try {
       const token = await signIn();
-      const [tasks, log] = await Promise.all([readTasks(token, sheetId), readLog(token, sheetId)]);
+      const plan = await readPlan(token, privateSheetId);
+      const tasks = await readTasks(token, sheetId);
+      this.plan = plan;
       this.tasks = tasks ?? this.published.tasks;
-      this.log = log ?? this.published.log;
       this.save = { kind: "saved" };
       this.emit();
+      // Uses the plan just read from the sheet, never one that's been open in this tab for a while.
+      void savePublicRows(token, sheetId, plan, localDate()).catch((e: Error) => console.warn("Couldn't update the public progress tab:", e.message));
       return true;
     } catch (err) {
-      this.save = { kind: "error", message: (err as Error).message };
+      // Not the owner, or not proven yet: either way, no sign-in is kept.
+      const message = err instanceof SheetError || !/fetch/i.test((err as Error).message) ? (err as Error).message : "Couldn't reach Google Sheets. Check your connection and try again.";
+      signOut();
+      this.plan = undefined;
+      this.tasks = this.published.tasks;
+      this.save = { kind: "error", message };
       this.emit();
       return false;
     }
   }
 
-  stopEditing() {
+  /** Drops everything private from memory. With a message, says why. */
+  stopEditing(message?: string) {
+    this.plan = undefined;
     this.tasks = this.published.tasks;
-    this.log = this.published.log;
-    this.save = { kind: "public" };
+    this.save = message ? { kind: "error", message } : { kind: "public" };
     this.emit();
   }
 
@@ -85,7 +103,8 @@ export class Store {
   }
 
   /** Runs a save after earlier ones finish, showing progress and errors. */
-  private enqueue(work: (token: string) => Promise<void>, token: string): Promise<boolean> {
+  private enqueue(work: (token: string) => Promise<void>, token: string, undo?: Plan): Promise<boolean> {
+    this.pending++;
     this.save = { kind: "saving" };
     this.emit();
     const run = this.queue.then(async () => {
@@ -102,13 +121,16 @@ export class Store {
         if (!(err instanceof SheetError && err.signedOut)) {
           try {
             this.tasks = (await readTasks(token, sheetId!)) ?? this.tasks;
-            this.log = (await readLog(token, sheetId!)) ?? this.log;
+            if (privateSheetId && this.plan) this.plan = await readPlan(token, privateSheetId);
           } catch {
-            /* keep what's shown */
+            // Can't check the sheet: show things as they were before the save that failed.
+            if (undo && this.plan) this.plan = undo;
           }
         }
         this.emit();
         return false;
+      } finally {
+        this.pending--;
       }
     });
     this.queue = run;
@@ -125,16 +147,46 @@ export class Store {
     }, token);
   }
 
-  /** Saves a work session, and marks its task done when asked. Resolves to whether it saved. */
-  logWork(entries: LogEntry[], finishTask?: string): Promise<boolean> {
-    const token = this.token();
-    if (!token) return Promise.resolve(false);
-    this.log = [...this.log, ...entries];
-    const change: TaskChange | undefined = finishTask ? (ts) => completeTask(ts, finishTask) : undefined;
-    if (change) this.tasks = change(this.tasks);
-    return this.enqueue(async (t) => {
-      await appendLog(t, sheetId!, entries);
-      if (change) this.tasks = await saveTasks(t, sheetId!, change, this.published.tasks);
-    }, token);
+  /** Shows a change to one tab of the plan right away and saves it to the private sheet. Resolves to whether it saved. */
+  changePlan<T extends PlanTab>(tab: T, change: (rows: Row<T>[]) => Row<T>[]): Promise<boolean> {
+    return this.writePlan((p) => ({ ...p, [tab]: change(p[tab]) }), (save) => save(tab, change));
   }
+
+  /** Logs a session, and marks the steps it finished. Both go to the private sheet only. */
+  logSession(session: Row<"sessions">, finished: string[]): Promise<boolean> {
+    const finish = (steps: Row<"steps">[]) => steps.map((s) => (finished.includes(s.id) ? { ...s, status: "done" } : s));
+    return this.writePlan(
+      (p) => ({ ...p, sessions: upsert(session)(p.sessions), steps: finish(p.steps) }),
+      async (save) => {
+        await save("sessions", upsert(session));
+        if (finished.length) await save("steps", finish);
+      },
+    );
+  }
+
+  private writePlan(
+    show: (p: Plan) => Plan,
+    write: (save: <T extends PlanTab>(tab: T, change: (rows: Row<T>[]) => Row<T>[]) => Promise<void>) => Promise<void>,
+  ): Promise<boolean> {
+    const token = this.token();
+    if (!token || !this.plan || !privateSheetId) return Promise.resolve(false);
+    const id = privateSheetId;
+    const before = this.plan;
+    this.plan = show(before);
+    return this.enqueue(
+      (t) =>
+        write(async (tab, change) => {
+          const rows = await savePlanTab(t, id, tab, change);
+          // Pick up edits made on another device, unless more of mine are still waiting to save.
+          if (this.plan && this.pending === 1) this.plan = { ...this.plan, [tab]: rows };
+        }),
+      token,
+      before,
+    );
+  }
+}
+
+/** Today here, as YYYY-MM-DD. */
+export function localDate(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

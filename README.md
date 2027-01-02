@@ -65,8 +65,31 @@ Anyone can view the site. Only I can change it: **Sign in to edit** signs in wit
 
 - Signed in, edits save straight to the sheet and show for me immediately.
 - The public page picks them up on the next sync (every 30 minutes) or when the workflow is run by hand.
-- Signed in, the site opens on the **Workbench**: what's in progress per army, a pick of which armies I'm working on, and their upcoming tasks. **Log work** asks for the army, then the units, then which task I did, and adds one row per unit to a `work log` tab (`id, date, army, unit, step, task, session`). It never edits the `in progress` tab; each unit's latest logged step shows beside its state from the sheet.
+- Signed in, the site opens on the **Bench**: my active projects and their next steps. **Right now** shows the steps that fit where I am and who's around, and **Desk** shows one project with every step and estimate. **Armies** keeps the in-progress list and tasks per army.
 - The `tasks` tab is created on the first edit. It can also be edited directly in the sheet: columns are `id, army, title, unit, status, created, done`, with `status` either `todo` or `done`.
+
+### Who can see and change what
+
+| | Anyone | Me, signed in |
+|---|---|---|
+| Collection, backlog and tasks | See | See and edit |
+| Project progress: name, stage, steps done | See | See and edit |
+| Average hours a week, by finished month | See, once a month has 5 or more sessions | See |
+| Steps, estimates, ideas, answers | No | See and edit |
+| Work sessions and their times | No | See and add |
+
+The private parts live in a **separate Google Sheet that's shared with nobody**. Google checks every read and write, so the page's code isn't what keeps people out. Anyone else who signs in gets an error from Google and is signed straight back out.
+
+Two rules keep it that way:
+
+- **Never put private data in the toy list.** Anyone with its link can open it, and its id is in the site's code.
+- **Never share the private sheet**, not even with the sync's service account. The app itself copies the public numbers to a `public progress` tab on the toy list, and the sync publishes that tab.
+
+The public numbers are also slowed down, so nobody can work out a session by watching them change. Progress updates at most once a day, when I first sign in. A month's average appears a week after the month ends, and then never changes.
+
+The private sheet's tabs are `projects`, `steps`, `ideas`, `questions`, `sessions` and `dates`. The columns are in `PLAN_TABS` in `src/lib/plan.ts`.
+
+To connect it, add the sheet's id as a repository variable named `PRIVATE_SHEET_ID` (**Settings → Secrets and variables → Actions → Variables**), then run **Sync sheet and deploy**. The id isn't a secret. Without it, the public site still works, but nobody can sign in.
 
 ### Setting up Google sign-in (one time)
 
@@ -95,11 +118,14 @@ Code layout:
 - `src/lib/stats.ts`: totals, this year vs backlog, output by year, pace, time per model
 - `src/lib/task-rows.ts`, `src/lib/sheets.ts`: the tasks tab layout, and reading and writing it as the signed-in user
 - `src/auth.ts`: Google sign-in
-- `src/lib/worklog.ts`: work log entries, units still being worked on, latest step per unit
+- `src/lib/plan.ts`: the private plan's tabs, step and time totals, and the only numbers the public may see
+- `src/lib/private-sheet.ts`: reading and writing the private sheet
+- `src/plan.ts`: the Bench, Right now and Desk pages
+- `src/lib/worklog.ts`: units still being worked on
 - `src/unpainted.ts`, `src/lib/unpainted.ts`: the unpainted models page (`#unpainted`): totals, charts by army and stage, and the table, opened from the Unpainted tile
-- `src/main.ts`, `src/dashboard.ts`, `src/army.ts`, `src/workbench.ts`: the dashboard, army pages, workbench and log work flow
+- `src/main.ts`, `src/dashboard.ts`, `src/army.ts`, `src/workbench.ts`: the dashboard, army pages and the Armies page
 - `scripts/sync-sheet.ts`: reads the sheet with the service account and writes the public data files
 
 ## Later
 
-More of what's in the sheet can move into the app the same way as tasks: logging painting sessions, moving units out of the backlog, adding armies. Each one is a tab the app writes with Google sign-in and the sync publishes.
+More of what's in the sheet can move into the app the same way as tasks: moving units out of the backlog, adding armies. Each one is a tab the app writes with Google sign-in and the sync publishes.

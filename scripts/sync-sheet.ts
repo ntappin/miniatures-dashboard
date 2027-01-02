@@ -20,14 +20,14 @@ import { armyForFaction } from "../src/lib/armies";
 import { attachBases, buildBaseLookup, type BaseLookup } from "../src/lib/bases";
 import { parseArmies, parseArmyTab, parseArmyTabPainted, parseGunpla, parseProjectsDetailed, type ArmyTabUnit, type Grid } from "../src/lib/parse";
 import { rowsToTasks, TASKS_TAB } from "../src/lib/task-rows";
-import { rowsToLog, WORKLOG_TAB } from "../src/lib/worklog";
+import { PUBLIC_TAB, rowsToPublicPlan } from "../src/lib/plan";
 import type { Collection, PaintedUnit } from "../src/lib/types";
 import { accessToken, type ServiceAccount } from "./google";
 
 const DATA = resolve(dirname(fileURLToPath(import.meta.url)), "../public/data");
 const OUT = resolve(DATA, "collection.json");
 const TASKS_OUT = resolve(DATA, "tasks.json");
-const LOG_OUT = resolve(DATA, "worklog.json");
+const PROGRESS_OUT = resolve(DATA, "progress.json");
 const TABS = { armies: "'11th'!A1:H80", projects: "'in progress'!A1:I500" };
 
 async function readTabs(sheetId: string, token: string): Promise<Record<keyof typeof TABS, Grid>> {
@@ -168,13 +168,14 @@ async function main() {
     console.log(`Synced ${tasks.length} tasks.`);
   }
 
-  const logRows = await readAppTab(sheetId, token, WORKLOG_TAB);
-  if (logRows === null) {
-    console.log("No work log tab on the sheet yet; keeping the saved log.");
+  // Only the "public progress" tab is published. Work sessions are in a private sheet this script can't open.
+  const progress = await readAppTab(sheetId, token, PUBLIC_TAB);
+  if (progress === null) {
+    console.log("No public progress tab on the sheet yet; keeping the saved progress.");
   } else {
-    const log = rowsToLog(logRows);
-    await writeFile(LOG_OUT, JSON.stringify(log, null, 2) + "\n");
-    console.log(`Synced ${log.length} work log entries.`);
+    const plan = rowsToPublicPlan(progress);
+    await writeFile(PROGRESS_OUT, JSON.stringify(plan, null, 2) + "\n");
+    console.log(`Synced progress for ${plan.projects.length} projects.`);
   }
 }
 

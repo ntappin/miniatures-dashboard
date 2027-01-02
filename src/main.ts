@@ -1,6 +1,6 @@
 import "./style.css";
 import { bindArmyExtras, bindTaskForm, renderArmy, taskRow } from "./army";
-import { currentToken, editingAvailable, signOut } from "./auth";
+import { currentToken, editingAvailable, signOut, tokenExpires } from "./auth";
 import { renderDashboard } from "./dashboard";
 import { armySlug } from "./lib/armies";
 import { backlogTime, type BacklogTime } from "./lib/backlog-time";
@@ -10,18 +10,20 @@ import { Store } from "./store";
 import { renderState } from "./state";
 import { $, el } from "./ui";
 import { bindUnpainted, renderUnpainted } from "./unpainted";
-import { renderLog, renderWorkbench, startLog } from "./workbench";
+import { clearPlanPages, renderPlanPage, renderPublicProgress } from "./plan";
+import { renderWorkbench } from "./workbench";
 
 const store = new Store();
 let data: Collection | undefined;
 let backlog: BacklogTime | undefined;
 let current: Army | undefined;
-type View = "dashboard" | "work" | "log" | "army" | "state" | "unpainted";
+type View = "dashboard" | "work" | "bench" | "now" | "desk" | "army" | "state" | "unpainted";
+const VIEWS: View[] = ["dashboard", "work", "bench", "now", "desk", "army", "state", "unpainted"];
 let view: View = "dashboard";
 
 /**
- * Routes: #army/<slug>, #state (backlog by state), #unpainted (every backlog unit), and when signed in #work (the workbench) and #log.
- * Signed in, an empty hash opens the workbench; signed out it's the dashboard.
+ * Routes: #army/<slug>, #state (backlog by state), #unpainted (every backlog unit), and when signed in #bench, #now, #desk/<project> and #work.
+ * Signed out, those four all show the dashboard.
  */
 function route() {
   if (!data) return;
@@ -32,25 +34,26 @@ function route() {
   if (current) view = "army";
   else if (hash === "#state") view = "state";
   else if (hash === "#unpainted") view = "unpainted";
-  else if (editing && hash === "#log") view = "log";
+  else if (editing && hash === "#bench") view = "bench";
+  else if (editing && hash === "#now") view = "now";
+  else if (editing && /^#desk(\/|$)/.test(hash)) view = "desk";
   else if (editing && hash === "#work") view = "work";
   else view = "dashboard";
   // Which collection's section leads the dashboard: #gunpla puts Gunpla first, anything else Warhammer.
   $("view-dashboard").dataset.top = hash === "#gunpla" ? "gunpla" : "warhammer";
 
-  for (const v of ["dashboard", "work", "log", "army", "state", "unpainted"] as View[]) $(`view-${v}`).hidden = v !== view;
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
   // The header line is about the whole collection, and this page is only the backlog.
   $("head-note").hidden = view === "unpainted";
-  $("nav-work").classList.toggle("on", view === "work" || view === "log");
+  for (const v of ["work", "bench", "now", "desk"] as const) $(`nav-${v}`).classList.toggle("on", view === v);
   $("nav-dash").classList.toggle("on", view === "dashboard" || view === "state" || view === "unpainted");
   $("nav-dash").setAttribute("href", "#dashboard");
 
-  if (view === "log") startLog();
   draw();
   window.scrollTo(0, 0);
   document.title = current
     ? `${current.army} · Miniatures Collection`
-    : view === "dashboard" ? "Miniatures Collection" : view === "state" ? "Backlog by state · Miniatures Collection" : view === "unpainted" ? "Unpainted models · Miniatures Collection" : "Workbench · Miniatures Collection";
+    : view === "dashboard" ? "Miniatures Collection" : view === "state" ? "Backlog by state · Miniatures Collection" : view === "unpainted" ? "Unpainted models · Miniatures Collection" : `${{ work: "Armies", bench: "Bench", now: "Right now", desk: "Desk", army: "Army" }[view]} · Miniatures Collection`;
 }
 
 function draw() {
@@ -59,7 +62,8 @@ function draw() {
   if (view === "state") renderState(backlog, store);
   if (view === "unpainted") renderUnpainted(data, backlog);
   if (view === "work") renderWorkbench(data, store);
-  if (view === "log") renderLog(data, store, () => (location.hash = "work"));
+  if (view === "bench" || view === "now" || view === "desk") renderPlanPage(view, store);
+  renderPublicProgress(store);
   renderNextUp();
   renderSave();
 }
@@ -103,10 +107,26 @@ function renderSave() {
   document.body.classList.toggle("editing", store.canEdit);
 }
 
+let lockTimer: number | undefined;
+
+/** Takes the private pages off the screen the moment my sign-in runs out. */
+function lock() {
+  signOut();
+  store.stopEditing("Your Google sign-in has expired. Sign in again to keep editing. An unsaved session form is kept while this page stays open.");
+  clearPlanPages(true);
+  route();
+}
+
 async function beginEditing() {
   $("save-status").textContent = "Signing in…";
-  if (await store.startEditing()) {
-    if (!location.hash || location.hash === "#" || location.hash === "#dashboard") location.hash = "work";
+  const ok = await store.startEditing();
+  window.clearTimeout(lockTimer);
+  if (!ok) {
+    clearPlanPages();
+    route();
+  } else {
+    lockTimer = window.setTimeout(lock, Math.max(0, (tokenExpires() ?? 0) - Date.now()));
+    if (!location.hash || location.hash === "#" || location.hash === "#dashboard") location.hash = "bench";
     else route();
   }
 }
@@ -115,9 +135,11 @@ function bindSignIn() {
   $("signin-btn").addEventListener("click", async () => {
     if (!store.canEdit) await beginEditing();
     else {
+      window.clearTimeout(lockTimer);
       signOut();
       store.stopEditing();
-      if (view === "work" || view === "log") location.hash = "";
+      clearPlanPages();
+      if (view === "work" || view === "bench" || view === "now" || view === "desk") location.hash = "";
       else route();
     }
   });
@@ -146,6 +168,10 @@ async function load() {
   await store.load(base);
   store.onChange(draw);
   window.addEventListener("hashchange", route);
+  // Timers pause while a laptop sleeps, so check again when the page comes back.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && store.plan && !currentToken()) lock();
+  });
   bindCopyLinks();
   route();
   // Still signed in from earlier in this tab: go straight back to editing.

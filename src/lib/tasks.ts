@@ -10,6 +10,9 @@ export interface Task {
   done?: string;
 }
 
+/** The day only. Tasks are public, so the time I finished one isn't stored. */
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export function newTask(army: string, title: string, unit?: string, now = new Date()): Task {
   const id = `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   return { id, army, title: title.trim(), ...(unit ? { unit } : {}), status: "todo", created: now.toISOString() };
@@ -22,7 +25,7 @@ export function toggleTask(tasks: Task[], id: string, now = new Date()): Task[] 
       const { done: _done, ...rest } = t;
       return { ...rest, status: "todo" };
     }
-    return { ...t, status: "done", done: now.toISOString() };
+    return { ...t, status: "done", done: day(now) };
   });
 }
 
@@ -45,5 +48,5 @@ export type TaskChange = (tasks: Task[]) => Task[];
 
 /** Marks a task done if it's still open; leaves finished tasks as they are. */
 export function completeTask(tasks: Task[], id: string, now = new Date()): Task[] {
-  return tasks.map((t) => (t.id === id && t.status === "todo" ? { ...t, status: "done", done: now.toISOString() } : t));
+  return tasks.map((t) => (t.id === id && t.status === "todo" ? { ...t, status: "done", done: day(now) } : t));
 }
